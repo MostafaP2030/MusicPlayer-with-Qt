@@ -108,13 +108,13 @@
                <number>20</number>
               </property>
               <property name="leftMargin">
-               <number>15</number>
+               <number>8</number>
               </property>
               <property name="topMargin">
                <number>45</number>
               </property>
               <property name="rightMargin">
-               <number>15</number>
+               <number>8</number>
               </property>
               <property name="bottomMargin">
                <number>0</number>
@@ -145,7 +145,7 @@
                    </size>
                   </property>
                   <property name="styleSheet">
-                   <string notr="true">background-color: rgb(0, 0, 0);</string>
+                   <string notr="true"/>
                   </property>
                   <property name="text">
                    <string>Picture</string>
@@ -213,22 +213,19 @@
                  </spacer>
                 </item>
                 <item>
-                 <widget class="QLineEdit" name="IP"/>
-                </item>
-                <item>
-                 <widget class="QLabel" name="cover">
-                  <property name="minimumSize">
-                   <size>
-                    <width>0</width>
-                    <height>50</height>
-                   </size>
-                  </property>
-                  <property name="text">
-                   <string/>
-                  </property>
-                  <property name="scaledContents">
-                   <bool>true</bool>
-                  </property>
+                 <widget class="QWidget" name="widget_2" native="true">
+                  <layout class="QHBoxLayout" name="horizontalLayout_8">
+                   <item>
+                    <widget class="QLabel" name="label">
+                     <property name="text">
+                      <string>IP:</string>
+                     </property>
+                    </widget>
+                   </item>
+                   <item>
+                    <widget class="QLineEdit" name="IP"/>
+                   </item>
+                  </layout>
                  </widget>
                 </item>
                </layout>
@@ -492,16 +489,6 @@
               <item>
                <layout class="QHBoxLayout" name="horizontalLayout_6">
                 <item>
-                 <widget class="QLabel" name="status">
-                  <property name="styleSheet">
-                   <string notr="true">color: white;</string>
-                  </property>
-                  <property name="text">
-                   <string>status</string>
-                  </property>
-                 </widget>
-                </item>
-                <item>
                  <widget class="QPushButton" name="pushButton_2">
                   <property name="text">
                    <string>server</string>
@@ -516,21 +503,18 @@
                  </widget>
                 </item>
                 <item>
-                 <widget class="QLabel" name="label_4">
+                 <widget class="QLabel" name="status">
                   <property name="minimumSize">
                    <size>
-                    <width>70</width>
+                    <width>50</width>
                     <height>0</height>
                    </size>
                   </property>
-                  <property name="maximumSize">
-                   <size>
-                    <width>50</width>
-                    <height>16777215</height>
-                   </size>
+                  <property name="styleSheet">
+                   <string notr="true">color: white;</string>
                   </property>
                   <property name="text">
-                   <string>artist</string>
+                   <string>status</string>
                   </property>
                  </widget>
                 </item>

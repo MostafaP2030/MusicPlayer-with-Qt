@@ -21,12 +21,25 @@ home::home(QWidget *parent)
 {
     srand (time(nullptr));
     ui->setupUi(this);
-    ui->label_4->setText("");
     ui->artist->setText("");
     ui->title->setText("");
     ui->infoMusic->setText("");
     ui->progressBar->setValue(0);
-
+    ui->tableMusic->setSelectionBehavior(QAbstractItemView::SelectRows);
+    ui->tableMusic->setStyleSheet(R"(
+        QTableWidget::item:selected {
+        background-color: #d703bf;
+        color: black;  /* اختیاری: رنگ متن در حالت انتخاب */
+        }
+    )");
+    ui->tableMusic->horizontalHeader()->setStyleSheet(R"(
+        QHeaderView::section {
+        color: #d703bf;
+        font-size: 16px;         /* اندازه فونت */
+        font-weight: bold;
+        padding: 6px;               /* رنگ متن */
+        }
+    )");
 
     ui->moje->setText(""); // Clear any default text
 
@@ -34,7 +47,6 @@ home::home(QWidget *parent)
     connect(visualizerTimer, &QTimer::timeout, this, &home::updateVisualizer);
     currentVisualizerColor = QColor::fromRgb(rand() % 236 + 30, rand() % 216 + 40, rand() % 200 + 56);
     ui->moje->installEventFilter(this); // Install event filter on moje label
-    waveModel = false;
 
     // Start the timer when music plays and stop when it stops
     // For now, let's start it always, you can tie it to player->playbackState()
@@ -74,10 +86,10 @@ home::home(QWidget *parent)
     });
 
     connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit,
-        this, [this]() {
-        player->stop();
-        saveUserData(username);
-    });
+            this, [this]() {
+                player->stop();
+                saveUserData(username);
+            });
 
     connect(player, &QMediaPlayer::playbackStateChanged, this, [this](QMediaPlayer::PlaybackState){
         sendNetworkPlaybackState();
@@ -203,6 +215,12 @@ void home::playMusic(const QString &filePath)
     player->setSource(QUrl::fromLocalFile(filePath));
     player->play();
     updatePlayButtonIcon(); // Call the helper function
+
+    QPixmap pix = QPixmap::fromImage(extractCoverArtFromMp3(filePath));
+    if (pix.isNull())
+        currentSingerImage = QPixmap(":/JukeBox/Icon/cover.png");
+    else
+        currentSingerImage = pix;
 }
 
 void home::on_pushButton_4_clicked()
@@ -210,7 +228,7 @@ void home::on_pushButton_4_clicked()
     // --- IMPROVEMENT START ---
     if (ui->tableMusic->rowCount() == 0) {
         player->stop();
-        ui->label_4->setText(""); ui->artist->setText(""); ui->title->setText("");
+        ui->artist->setText(""); ui->title->setText("");
         ui->infoMusic->setText(""); ui->progressBar->setValue(0);
         ui->pushButton_4->setIcon(QIcon(":/JukeBox/Icon/1.png")); // Play icon
         // Explicitly clear references to any active playlist/queue
@@ -259,7 +277,7 @@ void home::on_tableMusic_doubleClicked(const QModelIndex &index)
     // --- IMPROVEMENT START ---
     if (ui->tableMusic->rowCount() == 0) {
         player->stop();
-        ui->label_4->setText(""); ui->artist->setText(""); ui->title->setText("");
+        ui->artist->setText(""); ui->title->setText("");
         ui->infoMusic->setText(""); ui->progressBar->setValue(0);
         ui->pushButton_4->setIcon(QIcon(":/JukeBox/Icon/1.png")); // Play icon
         // Explicitly clear references to any active playlist/queue
@@ -297,10 +315,7 @@ void home::on_tableMusic_doubleClicked(const QModelIndex &index)
     } else {
         playMusic(filePath); // Play new song
     }
-    QImage img = extractCoverArtFromMp3(filePath);
-    qDebug() << "Image is nullptr" << img;
-    QPixmap pix = QPixmap::fromImage(img);
-    ui->cover->setPixmap(pix);
+
     set_info();
 }
 void home::stopMusic()
@@ -403,7 +418,6 @@ void home::set_info()
             QString format = ui->tableMusic->item(i, c_format)->text();
             QString size = ui->tableMusic->item(i, c_size)->text();
 
-            ui->label_4->setText(artist);
             ui->artist->setText(artist);
             ui->title->setText(title);
 
@@ -493,7 +507,6 @@ void home::on_pushButton_8_clicked()
 {
     player->stop();
     updatePlayButtonIcon(); // Call the helper function
-    ui->label_4->setText("");
     ui->artist->setText("");
     ui->title->setText("");
     ui->infoMusic->setText("");
@@ -513,7 +526,7 @@ void home::on_pushButton_5_clicked()
         // Ensure the main table has rows before proceeding
         if (ui->tableMusic->rowCount() == 0) {
             player->stop();
-            ui->label_4->setText(""); ui->artist->setText(""); ui->title->setText("");
+            ui->artist->setText(""); ui->title->setText("");
             ui->infoMusic->setText(""); ui->progressBar->setValue(0);
             return;
         }
@@ -589,7 +602,7 @@ void home::on_pushButton_5_clicked()
         } else {
             // Fallback: This should ideally not be reached if listWidget->count() > 0
             player->stop();
-            ui->label_4->setText(""); ui->artist->setText(""); ui->title->setText("");
+            ui->artist->setText(""); ui->title->setText("");
             ui->infoMusic->setText(""); ui->progressBar->setValue(0);
         }
 
@@ -611,7 +624,7 @@ void home::on_pushButton_5_clicked()
 
         if (!listWidget || listWidget->count() == 0) {
             player->stop();
-            ui->label_4->setText(""); ui->artist->setText(""); ui->title->setText("");
+            ui->artist->setText(""); ui->title->setText("");
             ui->infoMusic->setText(""); ui->progressBar->setValue(0);
 
             int currentQueueTabIndex = ui->tab_queue->indexOf(tabWidget);
@@ -639,7 +652,7 @@ void home::on_pushButton_9_clicked()
         // Ensure the main table has rows before proceeding
         if (ui->tableMusic->rowCount() == 0) {
             player->stop();
-            ui->label_4->setText(""); ui->artist->setText(""); ui->title->setText("");
+            ui->artist->setText(""); ui->title->setText("");
             ui->infoMusic->setText(""); ui->progressBar->setValue(0);
             return;
         }
@@ -713,7 +726,7 @@ void home::on_pushButton_9_clicked()
             play_queue(next_item);
         } else {
             player->stop();
-            ui->label_4->setText(""); ui->artist->setText(""); ui->title->setText("");
+            ui->artist->setText(""); ui->title->setText("");
             ui->infoMusic->setText(""); ui->progressBar->setValue(0);
         }
 
@@ -737,7 +750,7 @@ void home::on_pushButton_9_clicked()
         // --- IMPROVEMENT START ---
         if (!listWidget || listWidget->count() == 0) {
             player->stop();
-            ui->label_4->setText(""); ui->artist->setText(""); ui->title->setText("");
+            ui->artist->setText(""); ui->title->setText("");
             ui->infoMusic->setText(""); ui->progressBar->setValue(0);
 
             int currentQueueTabIndex = ui->tab_queue->indexOf(tabWidget);
@@ -763,7 +776,7 @@ void home::play_list_play(QListWidgetItem* item){
     if (!item) {
         player->stop();
         updatePlayButtonIcon();
-        ui->label_4->setText(""); ui->artist->setText(""); ui->title->setText("");
+        ui->artist->setText(""); ui->title->setText("");
         ui->infoMusic->setText(""); ui->progressBar->setValue(0);
         return;
     }
@@ -888,7 +901,7 @@ void home::play_queue(QListWidgetItem* item){
     if (!item) {
         player->stop();
         updatePlayButtonIcon();
-        ui->label_4->setText(""); ui->artist->setText(""); ui->title->setText("");
+        ui->artist->setText(""); ui->title->setText("");
         ui->infoMusic->setText(""); ui->progressBar->setValue(0);
         return;
     }
@@ -949,7 +962,6 @@ void home::onMediaStatusChanged(QMediaPlayer::MediaStatus status)
         case disable: // Disable (default): Stop playback
             player->stop();
             // Clear info and reset UI
-            ui->label_4->setText("");
             ui->artist->setText("");
             ui->title->setText("");
             ui->infoMusic->setText("");
@@ -970,7 +982,7 @@ void home::onMediaStatusChanged(QMediaPlayer::MediaStatus status)
                 } else {
                     // No more items in playlist, or list is empty, stop
                     player->stop();
-                    ui->label_4->setText(""); ui->artist->setText(""); ui->title->setText("");
+                    ui->artist->setText(""); ui->title->setText("");
                     ui->infoMusic->setText(""); ui->progressBar->setValue(0);
                     updatePlayButtonIcon();
                 }
@@ -1009,7 +1021,7 @@ void home::onMediaStatusChanged(QMediaPlayer::MediaStatus status)
                     } else {
                         // Queue is now empty, clean up and stop
                         player->stop();
-                        ui->label_4->setText(""); ui->artist->setText(""); ui->title->setText("");
+                        ui->artist->setText(""); ui->title->setText("");
                         ui->infoMusic->setText(""); ui->progressBar->setValue(0);
                         updatePlayButtonIcon();
 
@@ -1029,7 +1041,7 @@ void home::onMediaStatusChanged(QMediaPlayer::MediaStatus status)
                 } else {
                     // Queue is empty, stop
                     player->stop();
-                    ui->label_4->setText(""); ui->artist->setText(""); ui->title->setText("");
+                    ui->artist->setText(""); ui->title->setText("");
                     ui->infoMusic->setText(""); ui->progressBar->setValue(0);
                     updatePlayButtonIcon();
                 }
@@ -1042,7 +1054,7 @@ void home::onMediaStatusChanged(QMediaPlayer::MediaStatus status)
                 } else {
                     // No more items in main table, stop
                     player->stop();
-                    ui->label_4->setText(""); ui->artist->setText(""); ui->title->setText("");
+                    ui->artist->setText(""); ui->title->setText("");
                     ui->infoMusic->setText(""); ui->progressBar->setValue(0);
                     updatePlayButtonIcon();
                 }
@@ -1078,162 +1090,259 @@ void home::updateVisualizer()
 
     // حالت نمایش کاور آهنگ
     if (status == cover) {
-        QPixmap pix(":/JukeBox/Icon/cover.png");
-        ui->moje->setPixmap(pix);
+        ui->moje->setPixmap(currentSingerImage);
         return;
     }
 
     QPixmap pixmap(labelSize);
-    pixmap.fill(Qt::black); // پس‌زمینه مشکی
+    pixmap.fill(Qt::transparent);
 
     QPainter painter(&pixmap);
     painter.setRenderHint(QPainter::Antialiasing);
 
-    QPen pen(currentVisualizerColor);
-    pen.setWidth(2);
-    painter.setPen(pen);
-
-    int barWidth = labelSize.width() / visualizerBarCount;
-    if (barWidth == 0) barWidth = 1;
-
-    // ویژوالایزر پویا هنگام پخش موسیقی
     if (player->playbackState() == QMediaPlayer::PlayingState) {
         switch (status) {
-        case v1: // میله‌های ساده
-            for (int i = 0; i < visualizerBarCount; ++i) {
-                int barHeight = rand() % visualizerMaxHeight + 1;
-                int x = i * barWidth + (barWidth / 2);
-                painter.drawLine(x, labelSize.height(), x, labelSize.height() - barHeight);
-            }
+        case v1:
+            drawVisualizerV1(painter, labelSize);
             break;
-
-        case v2: {
-            QVector<QPoint> topWave;
-            QVector<QPoint> bottomWave;
-            int centerY = labelSize.height() / 2;
-            int numPoints = labelSize.width();
-            QVector<double> noise(numPoints);
-
-            // 1. تولید مقدار تصادفی اولیه (شبه نویز)
-            for (int i = 0; i < numPoints; ++i) {
-                noise[i] = (rand() % 100) / 100.0;
-            }
-
-            // 2. صاف‌سازی (moving average)
-            QVector<double> smoothNoise(numPoints);
-            for (int i = 1; i < numPoints - 1; ++i) {
-                smoothNoise[i] = (noise[i - 1] + noise[i] + noise[i + 1]) / 3.0;
-            }
-            smoothNoise[0] = (noise[0] + noise[1]) / 2.0;
-            smoothNoise[numPoints - 1] = (noise[numPoints - 2] + noise[numPoints - 1]) / 2.0;
-
-            // 3. تبدیل به نقاط گرافیکی
-            for (int i = 0; i < numPoints; ++i) {
-                double x = (double)i;
-                double amplitude = visualizerMaxHeight * 0.4 * smoothNoise[i]; // مقیاس‌دهی دامنه
-                int yTop = centerY - amplitude;
-                int yBottom = centerY + amplitude;
-
-                topWave.append(QPoint(x, yTop));
-                bottomWave.append(QPoint(x, yBottom));
-            }
-
-            // 4. رسم
-            if (topWave.size() > 1)
-                painter.drawPolyline(topWave.data(), topWave.size());
-            if (bottomWave.size() > 1)
-                painter.drawPolyline(bottomWave.data(), bottomWave.size());
-
+        case v2:
+            drawVisualizerV2(painter, labelSize);
+            break;
+        case v3:
+            drawVisualizerV3(painter, labelSize);
             break;
         }
-
-        case v3: {
-            QVector<QPoint> topWavePoints;
-            QVector<QPoint> bottomWavePoints;
-            int centerY = labelSize.height() / 2;
-            double maxAmplitude = visualizerMaxHeight / 2.0;
-            int numPeaks = visualizerBarCount * 2;
-
-            for (int i = 0; i < numPeaks; ++i) {
-                double x_pos = (double)i / (numPeaks - 1) * labelSize.width();
-                double peakRatio = (rand() % 100) / 100.0;
-                double amplitude = maxAmplitude * (0.3 + peakRatio * 0.7);
-                int y_top = centerY - amplitude;
-                int y_bottom = centerY + amplitude;
-
-                topWavePoints.append(QPoint(x_pos, y_top));
-                bottomWavePoints.append(QPoint(x_pos, y_bottom));
-            }
-
-            if (topWavePoints.size() > 1)
-                painter.drawPolyline(topWavePoints.data(), topWavePoints.size());
-            if (bottomWavePoints.size() > 1)
-                painter.drawPolyline(bottomWavePoints.data(), bottomWavePoints.size());
-            break;
-        }
-
-        default:
-            break;
-        }
-    }
-
-    // حالت ایستا وقتی موزیک پخش نمی‌شود
-    else {
-        int fixedHeight = visualizerMaxHeight / 3;
+    } else {
+        // حالت غیرپخش (نمایش ثابت)
         switch (status) {
-        case v1: // میله ثابت
-            for (int i = 0; i < visualizerBarCount; ++i) {
-                int x = i * barWidth + (barWidth / 2);
-                painter.drawLine(x, labelSize.height(), x, labelSize.height() - fixedHeight);
-            }
+        case v1:
+            drawStaticVisualizerV1(painter, labelSize);
             break;
-
-        case v2: {
-            int centerY = labelSize.height() / 2;
-            int barSpacing = 3; // فاصله بین میله‌ها
-            int barWidth = 2;
-            int numBars = labelSize.width() / (barWidth + barSpacing);
-
-            for (int i = 0; i < numBars; ++i) {
-                int x = i * (barWidth + barSpacing);
-                int barHeight = rand() % (visualizerMaxHeight / 2) + 10; // ارتفاع متغیر
-
-                int yTop = centerY - barHeight;
-                int yBottom = centerY + barHeight;
-
-                painter.drawLine(x, yTop, x, yBottom); // از بالا به پایین
-            }
+        case v2:
+            drawStaticVisualizerV2(painter, labelSize);
             break;
-        }
-        case v3: {
-            QVector<QPoint> topWavePoints;
-            QVector<QPoint> bottomWavePoints;
-            int centerY = labelSize.height() / 2;
-            double amplitude = visualizerMaxHeight / 2.0 * 0.2;
-            int numPoints = labelSize.width();
-
-            for (int i = 0; i < numPoints; ++i) {
-                double x_pos = (double)i / (numPoints - 1) * labelSize.width();
-                double value = qSin(x_pos * 0.05);
-                int y_top = centerY - value * amplitude;
-                int y_bottom = centerY + value * amplitude;
-                topWavePoints.append(QPoint(x_pos, y_top));
-                bottomWavePoints.append(QPoint(x_pos, y_bottom));
-            }
-
-            if (topWavePoints.size() > 1)
-                painter.drawPolyline(topWavePoints.data(), topWavePoints.size());
-            if (bottomWavePoints.size() > 1)
-                painter.drawPolyline(bottomWavePoints.data(), bottomWavePoints.size());
-            break;
-        }
-
-        default:
+        case v3:
+            drawStaticVisualizerV3(painter, labelSize);
             break;
         }
     }
 
     ui->moje->setPixmap(pixmap);
+}
+
+// ویژوالایزر نوع 1 (میله‌های عمودی)
+void home::drawVisualizerV1(QPainter& painter, const QSize& size)
+{
+    QPen pen(currentVisualizerColor);
+    pen.setWidth(2);
+    painter.setPen(pen);
+
+    int barWidth = size.width() / visualizerBarCount;
+    if (barWidth == 0) barWidth = 1;
+
+    for (int i = 0; i < visualizerBarCount; ++i) {
+        int barHeight = rand() % visualizerMaxHeight + 1;
+        int x = i * barWidth + (barWidth / 2);
+        painter.drawLine(x, size.height(), x, size.height() - barHeight);
+    }
+}
+
+// ویژوالایزر نوع 2 (موج سینوسی)
+void home::drawVisualizerV2(QPainter& painter, const QSize& size)
+{
+    QPen pen(currentVisualizerColor);
+    pen.setWidth(2);
+    painter.setPen(pen);
+
+    int barWidth = size.width() / visualizerBarCount;
+    if (barWidth == 0) barWidth = 1;
+
+    QVector<QPoint> topWave;
+    QVector<QPoint> bottomWave;
+    int centerY = size.height() / 2;
+    int numPoints = size.width();
+    QVector<double> noise(numPoints);
+
+    // 1. تولید مقدار تصادفی اولیه (شبه نویز)
+    for (int i = 0; i < numPoints; ++i) {
+        noise[i] = (rand() % 100) / 100.0;
+    }
+
+    // 2. صاف‌سازی (moving average)
+    QVector<double> smoothNoise(numPoints);
+    for (int i = 1; i < numPoints - 1; ++i) {
+        smoothNoise[i] = (noise[i - 1] + noise[i] + noise[i + 1]) / 3.0;
+    }
+    smoothNoise[0] = (noise[0] + noise[1]) / 2.0;
+    smoothNoise[numPoints - 1] = (noise[numPoints - 2] + noise[numPoints - 1]) / 2.0;
+
+    // 3. تبدیل به نقاط گرافیکی
+    for (int i = 0; i < numPoints; ++i) {
+        double x = (double)i;
+        double amplitude = visualizerMaxHeight * 0.4 * smoothNoise[i]; // مقیاس‌دهی دامنه
+        int yTop = centerY - amplitude;
+        int yBottom = centerY + amplitude;
+
+        topWave.append(QPoint(x, yTop));
+        bottomWave.append(QPoint(x, yBottom));
+    }
+
+    // 4. رسم
+    if (topWave.size() > 1)
+        painter.drawPolyline(topWave.data(), topWave.size());
+    if (bottomWave.size() > 1)
+        painter.drawPolyline(bottomWave.data(), bottomWave.size());
+
+}
+
+// ویژوالایزر نوع 3 (دایره‌ای با موج)
+void home::drawVisualizerV3(QPainter& painter, const QSize& size)
+{
+    const int numPoints = 180;
+    const qreal baseAmplitude = 25.0;
+    const qreal maxAmplitudeVariation = 120.0;
+    static QVector<qreal> amplitudes(numPoints);
+
+    static bool initialized = false;
+    if (!initialized) {
+        qreal halfVariation = maxAmplitudeVariation / 2.0;
+        for (int i = 0; i < numPoints; ++i) {
+            amplitudes[i] = (QRandomGenerator::global()->generateDouble() - 0.5) * maxAmplitudeVariation;
+        }
+        initialized = true;
+    }
+
+    // Update amplitudes
+    qreal amplitudeChangeSpeed = 0.1;
+    qreal halfVariation = maxAmplitudeVariation / 2.0;
+    for (int i = 0; i < numPoints; ++i) {
+        qreal targetAmplitude = (QRandomGenerator::global()->generateDouble() - 0.5) * maxAmplitudeVariation;
+        amplitudes[i] += (targetAmplitude - amplitudes[i]) * amplitudeChangeSpeed;
+    }
+
+    QPointF center(size.width() / 2.0, size.height() / 2.0);
+    qreal baseRadius = qMin(size.width(), size.height()) / 3.0;
+
+    // Draw singer image or default circle
+    if (!currentSingerImage.isNull()) {
+        QPainterPath circlePath;
+        circlePath.addEllipse(center, baseRadius, baseRadius);
+        painter.setClipPath(circlePath);
+
+        qreal imageSize = baseRadius * 2.2;
+        QRectF imageRect(center.x() - baseRadius, center.y() - baseRadius, imageSize, imageSize);
+        painter.drawPixmap(imageRect.toRect(), currentSingerImage.scaled(
+                                                   imageRect.size().toSize(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
+        painter.setClipping(false);
+    } else {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(20, 20, 20));
+        painter.drawEllipse(center, baseRadius, baseRadius);
+    }
+
+    // Draw wave
+    QPainterPath wavePath;
+    QColor neonColor(0, 191, 255);
+    QPen neonPen(currentVisualizerColor, 2);
+    neonPen.setCapStyle(Qt::RoundCap);
+    painter.setPen(neonPen);
+    painter.setBrush(Qt::NoBrush);
+
+    qreal waveCenterRadius = baseRadius + baseAmplitude;
+    for (int i = 0; i < numPoints; ++i) {
+        qreal angle = (qreal)i / numPoints * 360.0;
+        qreal radius = qMax(baseRadius, waveCenterRadius + amplitudes[i]);
+        qreal x = center.x() + radius * qCos(qDegreesToRadians(angle));
+        qreal y = center.y() + radius * qSin(qDegreesToRadians(angle));
+        if (i == 0) wavePath.moveTo(x, y);
+        else wavePath.lineTo(x, y);
+    }
+    wavePath.closeSubpath();
+    painter.drawPath(wavePath);
+
+    // Glow effect
+    auto drawGlow = [&](QColor baseCol, int alpha, qreal thickness) {
+        QColor glowCol = baseCol.lighter(150);
+        glowCol.setAlpha(alpha);
+        QPen glowPen(glowCol, thickness);
+        glowPen.setCapStyle(Qt::RoundCap);
+        painter.setPen(glowPen);
+        painter.drawPath(wavePath);
+    };
+    drawGlow(neonColor, 50, 4);
+    drawGlow(neonColor, 20, 6);
+}
+
+// حالت‌های ثابت (وقتی موسیقی پخش نمی‌شود)
+void home::drawStaticVisualizerV1(QPainter& painter, const QSize& size)
+{
+    QPen pen(currentVisualizerColor);
+    pen.setWidth(2);
+    painter.setPen(pen);
+
+    int barWidth = size.width() / visualizerBarCount;
+    if (barWidth == 0) barWidth = 1;
+    int fixedHeight = visualizerMaxHeight / 3;
+
+    for (int i = 0; i < visualizerBarCount; ++i) {
+        int x = i * barWidth + (barWidth / 2);
+        painter.drawLine(x, size.height(), x, size.height() - fixedHeight);
+    }
+}
+
+void home::drawStaticVisualizerV2(QPainter& painter, const QSize& size)
+{
+    QPen pen(currentVisualizerColor);
+    pen.setWidth(2);
+    painter.setPen(pen);
+
+    int centerY = size.height() / 2;
+    int barSpacing = 3; // فاصله بین میله‌ها
+    int barWidth = 2;
+    int numBars = size.width() / (barWidth + barSpacing);
+
+    for (int i = 0; i < numBars; ++i) {
+        int x = i * (barWidth + barSpacing);
+        int barHeight = rand() % (visualizerMaxHeight / 2) - 10; // ارتفاع متغیر
+
+        int yTop = centerY - barHeight;
+        int yBottom = centerY + barHeight;
+
+        painter.drawLine(x, yTop, x, yBottom); // از بالا به پایین
+    }
+}
+
+void home::drawStaticVisualizerV3(QPainter& painter, const QSize& size)
+{
+    QPointF center(size.width() / 2.0, size.height() / 2.0);
+    qreal baseRadius = qMin(size.width(), size.height()) / 3.0;
+    qreal outerRadius = baseRadius + 25.0; // شعاع دایره رنگی دور تصویر
+
+    // رسم تصویر خواننده یا دایره پیش‌فرض
+    if (!currentSingerImage.isNull()) {
+        QPainterPath circlePath;
+        circlePath.addEllipse(center, baseRadius, baseRadius);
+        painter.setClipPath(circlePath);
+
+        qreal imageSize = baseRadius * 2.3;
+        QRectF imageRect(center.x() - baseRadius, center.y() - baseRadius, imageSize, imageSize);
+        painter.drawPixmap(imageRect.toRect(), currentSingerImage.scaled(
+                                                   imageRect.size().toSize(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
+        painter.setClipping(false);
+    } else {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(20, 20, 20));
+        painter.drawEllipse(center, baseRadius, baseRadius);
+    }
+
+    // رسم دایره رنگی ساده دور تصویر
+    painter.setPen(QPen(currentVisualizerColor, 3));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawEllipse(center, outerRadius, outerRadius);
+
+    QPen glowPen(currentVisualizerColor.lighter(), 1);
+    painter.setPen(glowPen);
+    painter.drawEllipse(center, outerRadius + 2, outerRadius + 2);
 }
 
 void home::on_moje_clicked()
@@ -1245,8 +1354,6 @@ void home::on_moje_clicked()
 
     updateVisualizer();
 }
-
-
 
 bool home::eventFilter(QObject *obj, QEvent *event)
 {
@@ -1564,18 +1671,42 @@ void home::handlePlayPauseFromNetwork(const QString &songTitle, const QString &a
     isRemoteChange = false;
 }
 
-void home::on_pushButton_3_clicked() {
-
-    if (ui->IP->text().isEmpty())
+void home::on_pushButton_3_clicked()
+{
+    QString serverIp = ui->IP->text();
+    if (serverIp.isEmpty())
         return;
     if (!musicNetwork) {
         musicNetwork = new MusicNetwork(this);
-        connect(musicNetwork, &MusicNetwork::playPauseFromNetwork, this, &home::handlePlayPauseFromNetwork);
-    }
-    musicNetwork->connectToServer(ui->IP->text(), 12345);  // IP سرور را وارد کنید
-    connect(musicNetwork, &MusicNetwork::playPauseFromNetwork, this, &home::handlePlayPauseFromNetwork);
-}
 
+        // اتصال سیگنال‌های مربوط به کلاینت
+        connect(musicNetwork, &MusicNetwork::playPauseFromNetwork,
+                this, &home::handlePlayPauseFromNetwork);
+
+        connect(musicNetwork, &MusicNetwork::networkError,
+                this, [this](const QString& error) {
+                    updateNetworkStatus("Error: " + error);
+                    QMessageBox::critical(this, "Connection Error", error);
+                });
+    }
+
+    // اتصال به سرور با آی‌پی مشخص
+    quint16 port = 12345;
+
+    musicNetwork->connectToServer(serverIp, port);
+    updateNetworkStatus("Connecting to server at " + serverIp + ":" + QString::number(port));
+
+    // نمایش وضعیت اتصال
+    connect(musicNetwork->getClientSocket(), &QTcpSocket::connected, this, [this, serverIp, port]() {
+        updateNetworkStatus("Connected to server: " + serverIp + ":" + QString::number(port));
+        QMessageBox::information(this, "Connected", "Connected to server successfully.");
+    });
+
+    connect(musicNetwork->getClientSocket(), &QTcpSocket::disconnected, this, [this]() {
+        updateNetworkStatus("Disconnected from server.");
+        QMessageBox::warning(this, "Disconnected", "Lost connection to server.");
+    });
+}
 void home::sendNetworkPlaybackState()
 {
     if (!musicNetwork || isRemoteChange) return;
@@ -1622,13 +1753,52 @@ void home::updateNetworkStatus(const QString& status)
 }
 
 // بهبود تابع‌های مربوط به دکمه‌های سرور و کلاینت
-void home::on_pushButton_2_clicked() {
+void home::on_pushButton_2_clicked() // Server button
+{
     if (!musicNetwork) {
         musicNetwork = new MusicNetwork(this);
-        connect(musicNetwork, &MusicNetwork::playPauseFromNetwork, this, &home::handlePlayPauseFromNetwork);
+
+        // اتصال سیگنال‌های شبکه
+        connect(musicNetwork, &MusicNetwork::clientConnected,
+                this, [this](const QString& addr) {
+                    updateNetworkStatus("Client connected: " + addr);
+                });
+
+        connect(musicNetwork, &MusicNetwork::clientDisconnected,
+                this, [this](const QString& addr) {
+                    updateNetworkStatus("Client disconnected: " + addr);
+                });
+
+        connect(musicNetwork, &MusicNetwork::networkError,
+                this, [this](const QString& error) {
+                    updateNetworkStatus("Error: " + error);
+                    QMessageBox::warning(this, "Network Error", error);
+                });
+
+        connect(musicNetwork, &MusicNetwork::playPauseFromNetwork,
+                this, &home::handlePlayPauseFromNetwork);
     }
-    musicNetwork->startServer(12345);  // شروع سرور
-    connect(musicNetwork, &MusicNetwork::playPauseFromNetwork, this, &home::handlePlayPauseFromNetwork);
+
+    // راه‌اندازی سرور
+    musicNetwork->startServer(12345);
+
+    // نمایش دیالوگ سرور
+    ServerDialog* dlg = new ServerDialog(this);
+    dlg->setStatus("Server running on port 12345");
+    dlg->setClients(musicNetwork->getConnectedClients());
+
+    // به‌روزرسانی خودکار لیست کلاینت‌ها
+    connect(musicNetwork, &MusicNetwork::clientConnected,
+            dlg, &ServerDialog::addClient);
+    connect(musicNetwork, &MusicNetwork::clientDisconnected,
+            dlg, &ServerDialog::removeClient);
+
+    connect(musicNetwork, &MusicNetwork::clientConnected,
+            this, &home::sendCurrentPlaylist);
+
+
+    dlg->exec();
+    dlg->deleteLater();
 }
 
 void home::sendCurrentPlaylist()
@@ -1652,66 +1822,93 @@ void home::sendCurrentPlaylist()
 }
 
 // و این را به سیگنال clientConnected در on_pushButton_2_clicked اضافه کنید:
-QImage home::extractCoverArtFromMp3(const QString &filePath)
-{
-    if (!QFile::exists(filePath)) {
-        qWarning() << "File does not exist:" << filePath;
-        return QImage();
+
+QImage home::extractCoverArtFromMp3(const QString &filePath) {
+    QImage coverQImg;
+
+    QFileInfo fileInfo(filePath);
+    if (!fileInfo.exists()) {
+        qDebug() << "Error: MP3 file does not exist at path:" << filePath;
+        return coverQImg;
+    }
+    if (!fileInfo.isFile()) {
+        qDebug() << "Error: Path is not a file:" << filePath;
+        return coverQImg;
     }
 
-    TagLib::FileRef fileRef(filePath.toUtf8().constData());
+    TagLib::MPEG::File audioFile(filePath.toLocal8Bit().constData());
 
-    if (fileRef.isNull()) {
-        qWarning() << "TagLib::FileRef is null for file:" << filePath;
-        return QImage();
+    if (!audioFile.isValid()) {
+        qDebug() << "Error: Invalid MP3 file or could not be opened:" << filePath;
+        return coverQImg;
     }
 
-    if (!fileRef.file()->isValid()) {
-        qWarning() << "TagLib::File content is not valid for file:" << filePath;
-        return QImage();
-    }
+    TagLib::ID3v2::Tag *id3v2tag = audioFile.ID3v2Tag();
 
-    TagLib::MPEG::File *mpegFile = dynamic_cast<TagLib::MPEG::File*>(fileRef.file());
-    if (!mpegFile) {
-        qWarning() << "File is not an MPEG file or dynamic_cast failed:" << filePath;
-        return QImage();
-    }
+    if (id3v2tag) {
+        TagLib::ID3v2::FrameList frameList = id3v2tag->frameList("APIC");
 
-    TagLib::ID3v2::Tag *id3v2tag = mpegFile->ID3v2Tag();
-    if (!id3v2tag) {
-        qWarning() << "No ID3v2 tag found in file:" << filePath;
-        return QImage();
-    }
+        if (!frameList.isEmpty()) {
+            TagLib::ID3v2::AttachedPictureFrame *coverImg =
+                static_cast<TagLib::ID3v2::AttachedPictureFrame *>(frameList.front());
 
-    TagLib::ID3v2::FrameList frames = id3v2tag->frameList("APIC");
+            if (coverImg) {
+                coverQImg.loadFromData(
+                    reinterpret_cast<const uchar *>(coverImg->picture().data()),
+                    coverImg->picture().size()
+                    );
 
-    if (frames.isEmpty()) {
-        qWarning() << "No APIC frames found in file:" << filePath;
-        return QImage();
-    }
-
-    qDebug() << "Found" << frames.size() << "APIC frame(s) in:" << filePath;
-
-    for (TagLib::ID3v2::Frame *frame : frames) {
-        TagLib::ID3v2::AttachedPictureFrame *pictureFrame =
-            dynamic_cast<TagLib::ID3v2::AttachedPictureFrame *>(frame);
-
-        if (pictureFrame) {
-            qDebug() << "Picture MIME type:" << QString::fromStdString(pictureFrame->mimeType().toCString());
-            qDebug() << "Picture type:" << pictureFrame->type();
-
-            const TagLib::ByteVector &imageData = pictureFrame->picture();
-
-            QImage coverImage;
-            if (coverImage.loadFromData(reinterpret_cast<const uchar*>(imageData.data()), imageData.size())) {
-                qDebug() << "Successfully loaded image from MP3:" << filePath;
-                return coverImage;
+                if (!coverQImg.isNull()) {
+                    qDebug() << "SUCCESS: Cover art extracted! Dimensions:" << coverQImg.size();
+                } else {
+                    qDebug() << "WARNING: Image data from TagLib could not be loaded into QImage (possibly unsupported format).";
+                }
             } else {
-                qWarning() << "Failed to load image data from picture frame.";
+                qDebug() << "WARNING: AttachedPictureFrame found but is invalid.";
+            }
+        } else {
+            qDebug() << "INFO: No 'APIC' (cover art) frame found in ID3v2 tag.";
+        }
+    } else {
+        qDebug() << "INFO: ID3v2 tag not found in the MP3 file. Cover art is usually stored here.";
+    }
+
+    return coverQImg;
+}
+QString home::getLocalIPv4Address()
+{
+    // لیست همه اینترفیس‌ها و آدرس‌ها را می‌گیریم
+    const QList<QNetworkInterface>& allInterfaces = QNetworkInterface::allInterfaces();
+
+    for (const QNetworkInterface& netInterface : allInterfaces) {
+        // فیلتر کردن اینترفیس‌هایی که فعال و Up هستند
+        if (!(netInterface.flags() & QNetworkInterface::IsUp) ||
+            !(netInterface.flags() & QNetworkInterface::IsRunning) ||
+            (netInterface.flags() & QNetworkInterface::IsLoopBack))
+            continue;
+
+        // گرفتن همه آدرس‌های IP این اینترفیس
+        const QList<QNetworkAddressEntry> entries = netInterface.addressEntries();
+
+        for (const QNetworkAddressEntry& entry : entries) {
+            QHostAddress ip = entry.ip();
+
+            // فیلتر برای IPv4
+            if (ip.protocol() == QAbstractSocket::IPv4Protocol) {
+                // اینجا می‌تونی شرط بگذاری که IP متعلق به رنج شبکه هات اسپات باشه
+                // مثلاً: 192.168.43.x یا 192.168.x.x یا هر رنج دلخواه
+                QString ipStr = ip.toString();
+
+                if (ipStr.startsWith("192.168.43.")) { // مثال برای هات اسپات معمولی اندروید
+                    return ipStr;
+                }
+
+                // اگر نمی‌خوای شرط داشته باشی، می‌تونی اولین IPv4 فعال رو بازگردونی:
+                // return ipStr;
             }
         }
     }
 
-    qDebug() << "No suitable cover art extracted from file:" << filePath;
-    return QImage();
+    // اگر IP پیدا نشد، آدرس لوکال را بازگردان (127.0.0.1)
+    return QString("127.0.0.1");
 }

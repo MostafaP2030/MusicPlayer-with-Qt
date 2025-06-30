@@ -39,6 +39,20 @@
 #include <taglib/mpeg/id3v2/frames/attachedpictureframe.h> // برای دسترسی به AttachedPictureFrame
 #include <taglib/toolkit/tbytevector.h> // برای TagLib::ByteVector
 
+#include <QNetworkInterface>
+
+#include <QWidget>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPen>
+#include <QRadialGradient>
+#include <QTimer>
+#include <QVector>
+#include <QRandomGenerator>
+#include <QPixmap>
+#include <QtMath>
+#include <QDebug>
+
 enum state{
     disable = 1,
     once,
@@ -136,13 +150,23 @@ private:
     int visualizerMaxHeight = 185;
     QColor currentVisualizerColor;
     pic status = cover;
-    bool waveModel = false;
+    // bool waveModel = false;
 
     // --- عضو شبکه ---
     MusicNetwork* musicNetwork = nullptr;
     bool isRemoteChange = false;
     void updateNetworkStatus(const QString& status);
     QImage extractCoverArtFromMp3(const QString &filePath);
+    QString getLocalIPv4Address();
+
+    QPixmap currentSingerImage;
+    // ویژوالایزرها
+    void drawVisualizerV1(QPainter& painter, const QSize& size);
+    void drawVisualizerV2(QPainter& painter, const QSize& size);
+    void drawVisualizerV3(QPainter& painter, const QSize& size);
+    void drawStaticVisualizerV1(QPainter& painter, const QSize& size);
+    void drawStaticVisualizerV2(QPainter& painter, const QSize& size);
+    void drawStaticVisualizerV3(QPainter& painter, const QSize& size);
 };
 
 #endif // HOME_H

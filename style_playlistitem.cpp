@@ -11,19 +11,19 @@ void style_playlistitem::paint(QPainter* painter, const QStyleOptionViewItem& op
     QRect rect = option.rect;
     painter->setRenderHint(QPainter::Antialiasing);
 
-    if (option.state & QStyle::State_Selected)
-        painter->fillRect(rect, QColor(0x4578f9));
-    else
-        painter->fillRect(rect, QColor(0x34352f));
+    if (option.state & QStyle::State_Selected) {
+        painter->fillRect(rect, QColor(0xd703bf));      // رنگ پس‌زمینه انتخاب‌شده
+        painter->setPen(Qt::black);                     // رنگ متن در حالت انتخاب‌شده
+    } else {
+        painter->fillRect(rect, QColor(0x34352f));      // رنگ پس‌زمینه عادی
+        painter->setPen(Qt::white);                     // رنگ متن عادی
+    }
 
-
-    painter->setPen(Qt::white);
     QFont titleFont = painter->font();
     titleFont.setBold(true);
     painter->setFont(titleFont);
     painter->drawText(rect.adjusted(10, 5, -10, -20), title);
 
-    painter->setPen(Qt::white);
     QFont infoFont = painter->font();
     infoFont.setBold(false);
     painter->setFont(infoFont);

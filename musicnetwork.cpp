@@ -110,27 +110,34 @@ void MusicNetwork::handleIncomingMessage(QTcpSocket* socket)
 // بهبود تابع startServer
 void MusicNetwork::startServer(quint16 port)
 {
-    // اگر قبلاً سرور فعال است، اول آن را ببندیم
+    // اگر سرور قبلاً فعال است و در حال گوش دادن است، فقط پیغام بده و خروج
+    if (server && server->isListening()) {
+        qDebug() << "Server already running on port" << port;
+        return;  // اجازه نمیدیم دوباره ساخته شود یا بسته شود
+    }
+
+    // اگر سرور هست ولی گوش نمیده (ممکنه قبلاً بسته شده)
     if (server) {
-        qDebug() << "Server already running, stopping previous instance...";
+        qDebug() << "Restarting server...";
         server->close();
-        delete server;
+        server->deleteLater();
         server = nullptr;
+
+        qDeleteAll(clientSockets);
         clientSockets.clear();
     }
 
-    // اگر به عنوان کلاینت متصل هستیم، ابتدا قطع کنیم
+    // اگر کلاینت متصل است، قطع اتصال و پاک کنیم
     if (clientSocket) {
         qDebug() << "Client connection detected, disconnecting...";
         clientSocket->disconnectFromHost();
-        delete clientSocket;
+        clientSocket->deleteLater();
         clientSocket = nullptr;
     }
 
     // ایجاد سرور جدید
     server = new QTcpServer(this);
 
-    // تنظیم سرور برای گوش دادن به پورت مشخص شده
     if (!server->listen(QHostAddress::Any, port)) {
         QString errorMsg = QString("Could not start server on port %1: %2")
         .arg(port)
@@ -138,27 +145,24 @@ void MusicNetwork::startServer(quint16 port)
         qDebug() << "Server Error:" << errorMsg;
         emit networkError(errorMsg);
 
-        delete server;
+        server->deleteLater();
         server = nullptr;
         return;
     }
 
-    // اتصال سیگنال برای کلاینت‌های جدید
     connect(server, &QTcpServer::newConnection, this, [this]() {
         while (server->hasPendingConnections()) {
             QTcpSocket* socket = server->nextPendingConnection();
             if (!socket) continue;
 
-            QString clientAddress = QString("%1:%2")
-                                        .arg(socket->peerAddress().toString())
-                                        .arg(socket->peerPort());
+            const QString clientAddress = QString("%1:%2")
+                                              .arg(socket->peerAddress().toString())
+                                              .arg(socket->peerPort());
 
             qDebug() << "New client connected:" << clientAddress;
 
-            // اضافه کردن سوکت به لیست کلاینت‌ها
             clientSockets.append(socket);
 
-            // اتصال سیگنال‌های سوکت
             connect(socket, &QTcpSocket::readyRead, this, [this, socket]() {
                 handleIncomingMessage(socket);
             });
@@ -170,11 +174,8 @@ void MusicNetwork::startServer(quint16 port)
                 socket->deleteLater();
             });
 
-            // استفاده از سینتکس ساده‌تر برای اتصال سیگنال error
-            connect(socket, SIGNAL(error(QAbstractSocket::SocketError)),
-                    this, SLOT(handleSocketError(QAbstractSocket::SocketError)));
+            connect(socket, &QTcpSocket::errorOccurred, this, &MusicNetwork::handleSocketError);
 
-            // ارسال سیگنال اتصال موفق
             emit clientConnected(clientAddress);
         }
     });
@@ -182,6 +183,7 @@ void MusicNetwork::startServer(quint16 port)
     qDebug() << "Server successfully started on port" << port;
     emit serverStarted(port);
 }
+
 
 void MusicNetwork::handleSocketError(QAbstractSocket::SocketError socketError)
 {
@@ -197,4 +199,8 @@ void MusicNetwork::handleSocketError(QAbstractSocket::SocketError socketError)
         qDebug() << errorMsg;
         emit networkError(errorMsg);
     }
+}
+
+QTcpSocket* MusicNetwork::getClientSocket() const {
+    return clientSocket;
 }

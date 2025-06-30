@@ -27,6 +27,8 @@ public:
 
     QStringList getConnectedClients() const;         // گرفتن لیست کلاینت‌های متصل
     bool isConnected() const;
+
+    QTcpSocket* getClientSocket() const;
 signals:
     void playPauseFromNetwork(const QString& songTitle, const QString& action, qint64 pos);
     void clientConnected(const QString& address);    // وقتی کلاینت جدید وصل میشه
