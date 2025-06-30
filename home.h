@@ -32,12 +32,12 @@
 #include <QMessageBox>
 #include <QStandardPaths>
 
-#include <taglib/fileref.h>
-#include <taglib/tag.h>
-#include <taglib/mpeg/mpegfile.h> // برای دسترسی به TagLib::MPEG::File
-#include <taglib/mpeg/id3v2/id3v2tag.h> // برای دسترسی به TagLib::ID3v2::Tag
-#include <taglib/mpeg/id3v2/frames/attachedpictureframe.h> // برای دسترسی به AttachedPictureFrame
-#include <taglib/toolkit/tbytevector.h> // برای TagLib::ByteVector
+// #include <taglib/fileref.h>
+// #include <taglib/tag.h>
+// #include <taglib/mpeg/mpegfile.h> // برای دسترسی به TagLib::MPEG::File
+// #include <taglib/mpeg/id3v2/id3v2tag.h> // برای دسترسی به TagLib::ID3v2::Tag
+// #include <taglib/mpeg/id3v2/frames/attachedpictureframe.h> // برای دسترسی به AttachedPictureFrame
+// #include <taglib/toolkit/tbytevector.h> // برای TagLib::ByteVector
 
 #include <QNetworkInterface>
 
@@ -80,12 +80,13 @@ public:
     void playMusic(const QString &filePath);
     static home* single();
 
-    void add_to_playlist(int tabIndex, const QString& itemText);
-    void add_to_queue(int tabIndex, const QString &itemText);
+    void add_to_playlist(int tabIndex, const QStringList& itemText);
+    void add_to_queue(int tabIndex, const QStringList& itemTextList);
     void set_username(QString un);
     void saveUserData(const QString& username);
     void loadUserData(const QString& username);
     void sendCurrentPlaylist();
+    void delete_music_everywhere();
 protected:
     bool eventFilter(QObject *obj, QEvent *event) override;
 
@@ -167,6 +168,9 @@ private:
     void drawStaticVisualizerV1(QPainter& painter, const QSize& size);
     void drawStaticVisualizerV2(QPainter& painter, const QSize& size);
     void drawStaticVisualizerV3(QPainter& painter, const QSize& size);
+    void on_list_item_right_click(const QPoint &pos);
+    void on_playlist_tab_right_click(const QPoint &pos);
+    void on_queue_tab_right_click(const QPoint &pos);
 };
 
 #endif // HOME_H

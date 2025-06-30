@@ -118,6 +118,15 @@ home::home(QWidget *parent)
                 updateNetworkStatus("Client disconnected: " + addr);
             });
 
+    ui->tab_queue->tabBar()->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(ui->tab_queue->tabBar(), &QTabBar::customContextMenuRequested,
+            this, &home::on_queue_tab_right_click);
+
+
+    ui->tab_playlist->tabBar()->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(ui->tab_playlist->tabBar(), &QTabBar::customContextMenuRequested,
+            this, &home::on_playlist_tab_right_click);
+
     // **************  Picture Music  **********************
     QPixmap pix(":/JukeBox/Icon/cover.png");
     ui->moje->setPixmap(pix);
@@ -185,6 +194,19 @@ void home::on_addMusic_clicked()
 
     if (!files.isEmpty()) {
         foreach (const QString &filePath, files) {
+            bool isDuplicate = false;
+
+            // بررسی اینکه فایل قبلاً اضافه شده یا نه (بر اساس آدرس)
+            for (int i = 0; i < ui->tableMusic->rowCount(); ++i) {
+                QString existingAddress = ui->tableMusic->item(i, c_address)->text();
+                if (filePath == existingAddress) {
+                    isDuplicate = true;
+                    break;
+                }
+            }
+
+            if (isDuplicate)
+                continue; // رد شدن از فایل تکراری
 
             QFileInfo fileInfo(filePath);
 
@@ -195,13 +217,13 @@ void home::on_addMusic_clicked()
             int row = ui->tableMusic->rowCount();
             ui->tableMusic->insertRow(row);
 
-            // همان ترتیبی که در LoadMusicFiles استفاده کردید
-            //ui->tableMusic->setItem(row, 2, new QTableWidgetItem(fileName));
             ui->tableMusic->setItem(row, c_address, new QTableWidgetItem(filePath));
             ui->tableMusic->setItem(row, c_format, new QTableWidgetItem(format));
             ui->tableMusic->setItem(row, c_size, new QTableWidgetItem(size));
+
             extractMetadata(filePath, row);
         }
+
         ui->tableMusic->resizeColumnsToContents();
     }
 }
@@ -216,11 +238,11 @@ void home::playMusic(const QString &filePath)
     player->play();
     updatePlayButtonIcon(); // Call the helper function
 
-    QPixmap pix = QPixmap::fromImage(extractCoverArtFromMp3(filePath));
-    if (pix.isNull())
-        currentSingerImage = QPixmap(":/JukeBox/Icon/cover.png");
-    else
-        currentSingerImage = pix;
+    // QPixmap pix = QPixmap::fromImage(extractCoverArtFromMp3(filePath));
+    // if (pix.isNull())
+    //     currentSingerImage = QPixmap(":/JukeBox/Icon/cover.png");
+    // else
+    //     currentSingerImage = pix;
 }
 
 void home::on_pushButton_4_clicked()
@@ -371,6 +393,7 @@ void home::showContextMenu(const QPoint &pos)
     QMenu menu(this);
     QMenu* add_to_list = menu.addMenu("Add to Playlist");
     QMenu* add_to_queue = menu.addMenu("Add to Queue");
+    QAction* delete_from_table = menu.addAction("Delete from Table");
 
     for (int i = 0; i < ui->tab_playlist->count(); ++i) {
         QString tabName = ui->tab_playlist->tabText(i);
@@ -389,14 +412,43 @@ void home::showContextMenu(const QPoint &pos)
 
     if (selectedAction && selectedAction->parent() == add_to_list) {
         int tabIndex = selectedAction->data().toInt();
-        QString itemText = ui->tableMusic->item(index.row(), c_address)->text();
-        add_to_playlist(tabIndex, itemText);
+
+        QStringList itemTextList;
+        QList<QTableWidgetSelectionRange> selectedRanges = ui->tableMusic->selectedRanges();
+
+        for (const QTableWidgetSelectionRange& range : selectedRanges) {
+            for (int row = range.topRow(); row <= range.bottomRow(); ++row) {
+                QString itemText = ui->tableMusic->item(row, c_address)->text();
+                itemTextList << itemText;
+            }
+        }
+
+        if (!itemTextList.isEmpty()) {
+            add_to_playlist(tabIndex, itemTextList); // فراخوانی تابع جدید با لیست آهنگ‌ها
+        }
     }
 
     if (selectedAction && selectedAction->parent() == add_to_queue) {
+
         int tabIndex = selectedAction->data().toInt();
-        QString itemText = ui->tableMusic->item(index.row(), c_address)->text();
-        home::add_to_queue(tabIndex, itemText);
+
+        QStringList itemTextList;
+        QList<QTableWidgetSelectionRange> selectedRanges = ui->tableMusic->selectedRanges();
+
+        for (const QTableWidgetSelectionRange& range : selectedRanges) {
+            for (int row = range.topRow(); row <= range.bottomRow(); ++row) {
+                QString itemText = ui->tableMusic->item(row, c_address)->text();
+                itemTextList << itemText;
+            }
+        }
+
+        if (!itemTextList.isEmpty()) {
+            home::add_to_queue(tabIndex, itemTextList);  // تابع جدید با لیست آهنگ‌ها
+        }
+    }
+
+    if (selectedAction == delete_from_table) {
+        delete_music_everywhere();
     }
 }
 
@@ -450,6 +502,10 @@ void home::creat_list(const QString &name)
     ui->tab_playlist->addTab(newTab, name);
     ui->tab_playlist->setCurrentWidget(newTab);
 
+    listWidget->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(listWidget, &QListWidget::customContextMenuRequested,
+            this, &home::on_list_item_right_click);
+
     // اتصال سیگنال double-click
     connect(listWidget, &QListWidget::itemDoubleClicked, this, &home::play_list_play);
 
@@ -457,7 +513,7 @@ void home::creat_list(const QString &name)
     listWidget->setItemDelegate(new style_playlistitem(listWidget));
 }
 
-void home::add_to_playlist(int tabIndex, const QString& itemText)
+void home::add_to_playlist(int tabIndex, const QStringList& itemTextList)
 {
     tabWidget = ui->tab_playlist->widget(tabIndex);
     if (!tabWidget) {
@@ -471,36 +527,43 @@ void home::add_to_playlist(int tabIndex, const QString& itemText)
 
     disconnect(listWidget, &QListWidget::itemDoubleClicked, this, &home::play_list_play);
     connect(listWidget, &QListWidget::itemDoubleClicked, this, &home::play_list_play);
-    // بررسی آهنگ تکراری بر اساس آدرس (itemAddress)
-    for (int i = 0; i < listWidget->count(); ++i) {
-        QListWidgetItem* existingItem = listWidget->item(i);
-        QString existingAddress = existingItem->data(Qt::UserRole + 1).toString();
-        if (itemText == existingAddress) {
-            return; // آهنگ تکراری است، اضافه نکن
-        }
-    }
 
     listWidget->setItemDelegate(new style_playlistitem(listWidget));
 
-    QListWidgetItem* item = new QListWidgetItem();
-
-    // جستجوی اطلاعات آهنگ در جدول اصلی
-    for (int i = 0; i < ui->tableMusic->rowCount(); ++i) {
-        if (itemText == ui->tableMusic->item(i, c_address)->text()) {
-            QString title = ui->tableMusic->item(i, c_title)->text();
-            QString format = ui->tableMusic->item(i, c_format)->text();
-            QString size = ui->tableMusic->item(i, c_size)->text();
-            QString length = ui->tableMusic->item(i, c_length)->text();
-
-            item->setText(title);
-            item->setData(Qt::UserRole, format + " :: " + size + ", " + length);
-            item->setData(Qt::UserRole + 1, itemText); // ذخیره آدرس در data جهت بررسی تکراری بودن
-
-            break;
+    for (const QString& itemText : itemTextList) {
+        // بررسی آهنگ تکراری
+        bool isDuplicate = false;
+        for (int i = 0; i < listWidget->count(); ++i) {
+            QListWidgetItem* existingItem = listWidget->item(i);
+            QString existingAddress = existingItem->data(Qt::UserRole + 1).toString();
+            if (itemText == existingAddress) {
+                isDuplicate = true;
+                break;
+            }
         }
-    }
+        if (isDuplicate)
+            continue;
 
-    listWidget->addItem(item);
+        QListWidgetItem* item = new QListWidgetItem();
+
+        // جستجوی اطلاعات آهنگ در جدول اصلی
+        for (int i = 0; i < ui->tableMusic->rowCount(); ++i) {
+            if (itemText == ui->tableMusic->item(i, c_address)->text()) {
+                QString title = ui->tableMusic->item(i, c_title)->text();
+                QString format = ui->tableMusic->item(i, c_format)->text();
+                QString size = ui->tableMusic->item(i, c_size)->text();
+                QString length = ui->tableMusic->item(i, c_length)->text();
+
+                item->setText(title);
+                item->setData(Qt::UserRole, format + " :: " + size + ", " + length);
+                item->setData(Qt::UserRole + 1, itemText);
+
+                break;
+            }
+        }
+
+        listWidget->addItem(item);
+    }
 }
 
 void home::on_pushButton_8_clicked()
@@ -844,6 +907,10 @@ void home::creat_queue(const QString &name)
     ui->tab_queue->addTab(newTab, name);
     ui->tab_queue->setCurrentWidget(newTab);
 
+    listWidget->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(listWidget, &QListWidget::customContextMenuRequested,
+            this, &home::on_list_item_right_click);
+
     // اتصال سیگنال double-click
     connect(listWidget, &QListWidget::itemDoubleClicked, this, &home::play_queue);
 
@@ -851,8 +918,8 @@ void home::creat_queue(const QString &name)
     listWidget->setItemDelegate(new style_playlistitem(listWidget));
 }
 
-void home::add_to_queue(int tabIndex, const QString& itemText){
-
+void home::add_to_queue(int tabIndex, const QStringList& itemTextList)
+{
     tabWidget = ui->tab_queue->widget(tabIndex);
     if (!tabWidget) {
         return;
@@ -865,36 +932,43 @@ void home::add_to_queue(int tabIndex, const QString& itemText){
 
     disconnect(listWidget, &QListWidget::itemDoubleClicked, this, &home::play_queue);
     connect(listWidget, &QListWidget::itemDoubleClicked, this, &home::play_queue);
-    // بررسی آهنگ تکراری بر اساس آدرس (itemAddress)
-    for (int i = 0; i < listWidget->count(); ++i) {
-        QListWidgetItem* existingItem = listWidget->item(i);
-        QString existingAddress = existingItem->data(Qt::UserRole + 1).toString();
-        if (itemText == existingAddress) {
-            return; // آهنگ تکراری است، اضافه نکن
-        }
-    }
 
     listWidget->setItemDelegate(new style_playlistitem(listWidget));
 
-    QListWidgetItem* item = new QListWidgetItem();
-
-    // جستجوی اطلاعات آهنگ در جدول اصلی
-    for (int i = 0; i < ui->tableMusic->rowCount(); ++i) {
-        if (itemText == ui->tableMusic->item(i, c_address)->text()) {
-            QString title = ui->tableMusic->item(i, c_title)->text();
-            QString format = ui->tableMusic->item(i, c_format)->text();
-            QString size = ui->tableMusic->item(i, c_size)->text();
-            QString length = ui->tableMusic->item(i, c_length)->text();
-
-            item->setText(title);
-            item->setData(Qt::UserRole, format + " :: " + size + ", " + length);
-            item->setData(Qt::UserRole + 1, itemText); // ذخیره آدرس در data جهت بررسی تکراری بودن
-
-            break;
+    for (const QString& itemText : itemTextList) {
+        // بررسی تکراری بودن
+        bool isDuplicate = false;
+        for (int i = 0; i < listWidget->count(); ++i) {
+            QListWidgetItem* existingItem = listWidget->item(i);
+            QString existingAddress = existingItem->data(Qt::UserRole + 1).toString();
+            if (itemText == existingAddress) {
+                isDuplicate = true;
+                break;
+            }
         }
-    }
 
-    listWidget->addItem(item);
+        if (isDuplicate)
+            continue;
+
+        QListWidgetItem* item = new QListWidgetItem();
+
+        // جستجوی اطلاعات آهنگ در جدول اصلی
+        for (int i = 0; i < ui->tableMusic->rowCount(); ++i) {
+            if (itemText == ui->tableMusic->item(i, c_address)->text()) {
+                QString title = ui->tableMusic->item(i, c_title)->text();
+                QString format = ui->tableMusic->item(i, c_format)->text();
+                QString size = ui->tableMusic->item(i, c_size)->text();
+                QString length = ui->tableMusic->item(i, c_length)->text();
+
+                item->setText(title);
+                item->setData(Qt::UserRole, format + " :: " + size + ", " + length);
+                item->setData(Qt::UserRole + 1, itemText);
+                break;
+            }
+        }
+
+        listWidget->addItem(item);
+    }
 }
 
 void home::play_queue(QListWidgetItem* item){
@@ -1823,58 +1897,59 @@ void home::sendCurrentPlaylist()
 
 // و این را به سیگنال clientConnected در on_pushButton_2_clicked اضافه کنید:
 
-QImage home::extractCoverArtFromMp3(const QString &filePath) {
-    QImage coverQImg;
+// QImage home::extractCoverArtFromMp3(const QString &filePath) {
+//     QImage coverQImg;
 
-    QFileInfo fileInfo(filePath);
-    if (!fileInfo.exists()) {
-        qDebug() << "Error: MP3 file does not exist at path:" << filePath;
-        return coverQImg;
-    }
-    if (!fileInfo.isFile()) {
-        qDebug() << "Error: Path is not a file:" << filePath;
-        return coverQImg;
-    }
+//     QFileInfo fileInfo(filePath);
+//     if (!fileInfo.exists()) {
+//         qDebug() << "Error: MP3 file does not exist at path:" << filePath;
+//         return coverQImg;
+//     }
+//     if (!fileInfo.isFile()) {
+//         qDebug() << "Error: Path is not a file:" << filePath;
+//         return coverQImg;
+//     }
 
-    TagLib::MPEG::File audioFile(filePath.toLocal8Bit().constData());
+//     TagLib::MPEG::File audioFile(filePath.toLocal8Bit().constData());
 
-    if (!audioFile.isValid()) {
-        qDebug() << "Error: Invalid MP3 file or could not be opened:" << filePath;
-        return coverQImg;
-    }
+//     if (!audioFile.isValid()) {
+//         qDebug() << "Error: Invalid MP3 file or could not be opened:" << filePath;
+//         return coverQImg;
+//     }
 
-    TagLib::ID3v2::Tag *id3v2tag = audioFile.ID3v2Tag();
+//     TagLib::ID3v2::Tag *id3v2tag = audioFile.ID3v2Tag();
 
-    if (id3v2tag) {
-        TagLib::ID3v2::FrameList frameList = id3v2tag->frameList("APIC");
+//     if (id3v2tag) {
+//         TagLib::ID3v2::FrameList frameList = id3v2tag->frameList("APIC");
 
-        if (!frameList.isEmpty()) {
-            TagLib::ID3v2::AttachedPictureFrame *coverImg =
-                static_cast<TagLib::ID3v2::AttachedPictureFrame *>(frameList.front());
+//         if (!frameList.isEmpty()) {
+//             TagLib::ID3v2::AttachedPictureFrame *coverImg =
+//                 static_cast<TagLib::ID3v2::AttachedPictureFrame *>(frameList.front());
 
-            if (coverImg) {
-                coverQImg.loadFromData(
-                    reinterpret_cast<const uchar *>(coverImg->picture().data()),
-                    coverImg->picture().size()
-                    );
+//             if (coverImg) {
+//                 coverQImg.loadFromData(
+//                     reinterpret_cast<const uchar *>(coverImg->picture().data()),
+//                     coverImg->picture().size()
+//                     );
 
-                if (!coverQImg.isNull()) {
-                    qDebug() << "SUCCESS: Cover art extracted! Dimensions:" << coverQImg.size();
-                } else {
-                    qDebug() << "WARNING: Image data from TagLib could not be loaded into QImage (possibly unsupported format).";
-                }
-            } else {
-                qDebug() << "WARNING: AttachedPictureFrame found but is invalid.";
-            }
-        } else {
-            qDebug() << "INFO: No 'APIC' (cover art) frame found in ID3v2 tag.";
-        }
-    } else {
-        qDebug() << "INFO: ID3v2 tag not found in the MP3 file. Cover art is usually stored here.";
-    }
+//                 if (!coverQImg.isNull()) {
+//                     qDebug() << "SUCCESS: Cover art extracted! Dimensions:" << coverQImg.size();
+//                 } else {
+//                     qDebug() << "WARNING: Image data from TagLib could not be loaded into QImage (possibly unsupported format).";
+//                 }
+//             } else {
+//                 qDebug() << "WARNING: AttachedPictureFrame found but is invalid.";
+//             }
+//         } else {
+//             qDebug() << "INFO: No 'APIC' (cover art) frame found in ID3v2 tag.";
+//         }
+//     } else {
+//         qDebug() << "INFO: ID3v2 tag not found in the MP3 file. Cover art is usually stored here.";
+//     }
 
-    return coverQImg;
-}
+//     return coverQImg;
+// }
+
 QString home::getLocalIPv4Address()
 {
     // لیست همه اینترفیس‌ها و آدرس‌ها را می‌گیریم
@@ -1911,4 +1986,130 @@ QString home::getLocalIPv4Address()
 
     // اگر IP پیدا نشد، آدرس لوکال را بازگردان (127.0.0.1)
     return QString("127.0.0.1");
+}
+
+void home::delete_music_everywhere()
+{
+    QList<int> rowsToDelete;
+    QStringList addressesToDelete;
+
+    // 1. استخراج آدرس آهنگ‌ها از جدول
+    QList<QTableWidgetSelectionRange> selectedRanges = ui->tableMusic->selectedRanges();
+    for (const QTableWidgetSelectionRange& range : selectedRanges) {
+        for (int row = range.topRow(); row <= range.bottomRow(); ++row) {
+            QString address = ui->tableMusic->item(row, c_address)->text();
+            if (!addressesToDelete.contains(address)) {
+                addressesToDelete << address;
+                rowsToDelete << row;
+            }
+        }
+    }
+
+    // 2. حذف ردیف‌ها از جدول، از پایین به بالا
+    std::sort(rowsToDelete.begin(), rowsToDelete.end(), std::greater<int>());
+    for (int row : rowsToDelete) {
+        ui->tableMusic->removeRow(row);
+    }
+
+    // 3. حذف آیتم‌های مرتبط از پلی‌لیست‌ها
+    for (int i = 0; i < ui->tab_playlist->count(); ++i) {
+        QWidget* tab = ui->tab_playlist->widget(i);
+        if (!tab) continue;
+
+        QListWidget* listWidget = tab->findChild<QListWidget*>();
+        if (!listWidget) continue;
+
+        for (int j = listWidget->count() - 1; j >= 0; --j) {
+            QListWidgetItem* item = listWidget->item(j);
+            QString itemAddress = item->data(Qt::UserRole + 1).toString();
+            if (addressesToDelete.contains(itemAddress)) {
+                delete listWidget->takeItem(j);
+            }
+        }
+    }
+
+    // 4. حذف آیتم‌ها از صف‌ها و در صورت خالی شدن، حذف تب
+    for (int i = ui->tab_queue->count() - 1; i >= 0; --i) {
+        QWidget* tab = ui->tab_queue->widget(i);
+        if (!tab) continue;
+
+        QListWidget* listWidget = tab->findChild<QListWidget*>();
+        if (!listWidget) continue;
+
+        for (int j = listWidget->count() - 1; j >= 0; --j) {
+            QListWidgetItem* item = listWidget->item(j);
+            QString itemAddress = item->data(Qt::UserRole + 1).toString();
+            if (addressesToDelete.contains(itemAddress)) {
+                delete listWidget->takeItem(j);
+            }
+        }
+
+        // اگر لیست خالی شد، تب رو حذف کن
+        if (listWidget->count() == 0) {
+            ui->tab_queue->removeTab(i);
+            tab->deleteLater();  // آزادسازی حافظه
+        }
+    }
+}
+
+void home::on_list_item_right_click(const QPoint& pos)
+{
+    // مشخص کردن کدوم ویجت فرستنده بوده
+    QListWidget* senderList = qobject_cast<QListWidget*>(sender());
+    if (!senderList) return;
+
+    // آیتمی که زیر ماوس بوده رو پیدا کن
+    QListWidgetItem* item = senderList->itemAt(pos);
+    if (!item) return;
+
+    QMenu menu(this);
+    QAction* deleteAction = menu.addAction("Remove from list");
+
+    QAction* selectedAction = menu.exec(senderList->viewport()->mapToGlobal(pos));
+    if (selectedAction == deleteAction) {
+        delete senderList->takeItem(senderList->row(item));
+
+        // بررسی خالی بودن لیست و حذف تب فقط در صف
+        QWidget* parentTab = senderList->parentWidget();  // tab widget page
+        int tabIndex = ui->tab_queue->indexOf(parentTab);
+
+        if (tabIndex != -1 && senderList->count() == 0) {
+            ui->tab_queue->removeTab(tabIndex);
+            parentTab->deleteLater();  // پاک کردن ویجت از حافظه
+        }
+    }
+}
+
+void home::on_queue_tab_right_click(const QPoint& pos)
+{
+    QTabBar* tabBar = ui->tab_queue->tabBar();
+    int index = tabBar->tabAt(pos);
+    if (index < 0) return;
+
+    QMenu menu(this);
+    QAction* deleteTabAction = menu.addAction("Delete Queue");
+
+    QAction* selectedAction = menu.exec(tabBar->mapToGlobal(pos));
+    if (selectedAction == deleteTabAction) {
+        QWidget* tab = ui->tab_queue->widget(index);
+        ui->tab_queue->removeTab(index);
+        tab->deleteLater();
+    }
+}
+
+void home::on_playlist_tab_right_click(const QPoint& pos)
+{
+    QTabBar* tabBar = ui->tab_playlist->tabBar();
+    int index = tabBar->tabAt(pos);
+    if (index < 0) return;
+
+    QMenu menu(this);
+    QAction* deleteTabAction = menu.addAction("Delete Playlist");
+
+    QAction* selectedAction = menu.exec(tabBar->mapToGlobal(pos));
+    if (selectedAction == deleteTabAction) {
+        QWidget* tab = ui->tab_playlist->widget(index);
+        ui->tab_playlist->removeTab(index);
+        tab->deleteLater();
+    }
 }
