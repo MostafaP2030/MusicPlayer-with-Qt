@@ -23,24 +23,30 @@ void Sign_up::create_account()
     menu->ui->errUpPass->setText("");
     menu->ui->errUpEmail->setText("");
 
-    if (menu->ui->upUsername->text().isEmpty()){
-        menu->ui->errUpUser->setText("نام کاربری نمیتواند خالی باشد");
-        isOk = false;
-    }
-    if (menu->ui->upName->text().isEmpty()){
-        menu->ui->errUpName->setText("نام نمیتواند خالی باشد");
+    if (menu->ui->upEmail->text().isEmpty()){
+        menu->ui->errUpEmail->setText("ایمیل نمیتواند خالی باشد");
+        menu->ui->upEmail->setFocus();
         isOk = false;
     }
     if (menu->ui->upPassword->text().isEmpty()){
         menu->ui->errUpPass->setText("رمزعبور نمیتواند خالی باشد");
+        menu->ui->upPassword->setFocus();
         isOk = false;
     }
-    if (menu->ui->upEmail->text().isEmpty()){
-        menu->ui->errUpEmail->setText("ایمیل نمیتواند خالی باشد");
+    if (menu->ui->upName->text().isEmpty()){
+        menu->ui->errUpName->setText("نام نمیتواند خالی باشد");
+        menu->ui->upName->setFocus();
         isOk = false;
     }
+    if (menu->ui->upUsername->text().isEmpty()){
+        menu->ui->errUpUser->setText("نام کاربری نمیتواند خالی باشد");
+        menu->ui->upUsername->setFocus();
+        isOk = false;
+    }
+
     if (isUsernameTaken(menu->ui->upUsername->text())) {
         menu->ui->errUpUser->setText("نام کاربری قبلاً استفاده شده است");
+        menu->ui->upUsername->setFocus();
         return;
     }
     if (!isOk) return;

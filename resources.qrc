@@ -1,8 +1,6 @@
 <RCC>
     <qresource prefix="/JukeBox">
         <file>Icon/add.png</file>
-        <file>Icon/audio.png</file>
-        <file>Icon/cancel.png</file>
         <file>Icon/cover.png</file>
         <file>Icon/1.png</file>
         <file>Icon/2.png</file>
@@ -28,12 +26,17 @@
         <file>Icon/22.png</file>
         <file>Icon/23.png</file>
         <file>Icon/24.png</file>
-	<file>Icon/26.png</file>
-	<file>Icon/27.png</file>
-	<file>Icon/28.png</file>
-	<file>Icon/30.png</file>
-	<file>Icon/left.png</file>
-	<file>Icon/right.png</file>
-	<file>Icon/background.jpg</file>
+        <file>Icon/26.png</file>
+        <file>Icon/27.png</file>
+        <file>Icon/28.png</file>
+        <file>Icon/30.png</file>
+        <file>Icon/left.png</file>
+        <file>Icon/right.png</file>
+        <file>Icon/background.jpg</file>
+        <file>Icon/forgetPassword.jpg</file>
+        <file>Icon/personLogo.png</file>
+        <file>Icon/ExitLogo.png</file>
+        <file>Icon/musicLogo.png</file>
+        <file>Icon/avatar.png</file>
     </qresource>
 </RCC>

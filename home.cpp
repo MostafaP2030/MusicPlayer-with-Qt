@@ -29,17 +29,18 @@ home::home(QWidget *parent)
     ui->tableMusic->setStyleSheet(R"(
         QTableWidget::item:selected {
         background-color: #d703bf;
-        color: black;  /* اختیاری: رنگ متن در حالت انتخاب */
+        color: black;
         }
     )");
     ui->tableMusic->horizontalHeader()->setStyleSheet(R"(
         QHeaderView::section {
         color: #d703bf;
-        font-size: 16px;         /* اندازه فونت */
+        font-size: 16px;
         font-weight: bold;
-        padding: 6px;               /* رنگ متن */
+        padding: 6px;
         }
     )");
+    currentSingerImage = QPixmap(":/JukeBox/Icon/cover.png");
 
     ui->moje->setText(""); // Clear any default text
 
@@ -238,11 +239,11 @@ void home::playMusic(const QString &filePath)
     player->play();
     updatePlayButtonIcon(); // Call the helper function
 
-    // QPixmap pix = QPixmap::fromImage(extractCoverArtFromMp3(filePath));
-    // if (pix.isNull())
-    //     currentSingerImage = QPixmap(":/JukeBox/Icon/cover.png");
-    // else
-    //     currentSingerImage = pix;
+    QPixmap pix = QPixmap::fromImage(extractCoverArtFromMp3(filePath));
+    if (pix.isNull())
+        currentSingerImage = QPixmap(":/JukeBox/Icon/cover.png");
+    else
+        currentSingerImage = pix;
 }
 
 void home::on_pushButton_4_clicked()
@@ -1279,18 +1280,19 @@ void home::drawVisualizerV3(QPainter& painter, const QSize& size)
 
     static bool initialized = false;
     if (!initialized) {
-        qreal halfVariation = maxAmplitudeVariation / 2.0;
+        // Initialization of amplitudes - it should be done once
+        // QRandomGenerator::global()->generateDouble() - 0.5) * maxAmplitudeVariation;
+        // This line can be simplified to just a random value within the range
         for (int i = 0; i < numPoints; ++i) {
-            amplitudes[i] = (QRandomGenerator::global()->generateDouble() - 0.5) * maxAmplitudeVariation;
+            amplitudes[i] = (qreal)QRandomGenerator::global()->generateDouble() * maxAmplitudeVariation - (maxAmplitudeVariation / 2.0);
         }
         initialized = true;
     }
 
     // Update amplitudes
     qreal amplitudeChangeSpeed = 0.1;
-    qreal halfVariation = maxAmplitudeVariation / 2.0;
     for (int i = 0; i < numPoints; ++i) {
-        qreal targetAmplitude = (QRandomGenerator::global()->generateDouble() - 0.5) * maxAmplitudeVariation;
+        qreal targetAmplitude = (qreal)QRandomGenerator::global()->generateDouble() * maxAmplitudeVariation - (maxAmplitudeVariation / 2.0);
         amplitudes[i] += (targetAmplitude - amplitudes[i]) * amplitudeChangeSpeed;
     }
 
@@ -1303,11 +1305,36 @@ void home::drawVisualizerV3(QPainter& painter, const QSize& size)
         circlePath.addEllipse(center, baseRadius, baseRadius);
         painter.setClipPath(circlePath);
 
-        qreal imageSize = baseRadius * 2.2;
-        QRectF imageRect(center.x() - baseRadius, center.y() - baseRadius, imageSize, imageSize);
-        painter.drawPixmap(imageRect.toRect(), currentSingerImage.scaled(
-                                                   imageRect.size().toSize(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
-        painter.setClipping(false);
+        qreal imageSize = baseRadius * 2.2; // Note: this was 2.3 in static, now 2.2. Keep as 2.2 as per your code.
+        // ۱. اطمینان از مرکزیت imageRect: (این بخش در پاسخ قبلی نیز اصلاح شد)
+        QRectF imageRect(center.x() - (imageSize / 2.0), center.y() - (imageSize / 2.0), imageSize, imageSize);
+
+        // ۲. عکس را با KeepAspectRatioByExpanding اسکیل می‌کنیم.
+        // این عکس اسکیل‌شده ممکن است بزرگتر از imageRect باشد.
+        QPixmap scaledSingerImage = currentSingerImage.scaled(
+            imageRect.size().toSize(),
+            Qt::KeepAspectRatioByExpanding,
+            Qt::SmoothTransformation
+            );
+
+        // ۳. محاسبه sourceRect برای گرفتن قسمت مرکزی عکس اسکیل‌شده
+        QRect sourceRect(0, 0, scaledSingerImage.width(), scaledSingerImage.height());
+
+        // اگر عرض عکس اسکیل‌شده از عرض ناحیه مقصد بزرگتر بود، آن را از مرکز برش می‌دهیم
+        if (scaledSingerImage.width() > imageRect.width()) {
+            sourceRect.setX((scaledSingerImage.width() - imageRect.width()) / 2);
+            sourceRect.setWidth(imageRect.width());
+        }
+        // اگر ارتفاع عکس اسکیل‌شده از ارتفاع ناحیه مقصد بزرگتر بود، آن را از مرکز برش می‌دهیم
+        if (scaledSingerImage.height() > imageRect.height()) {
+            sourceRect.setY((scaledSingerImage.height() - imageRect.height()) / 2);
+            sourceRect.setHeight(imageRect.height());
+        }
+
+        // ۴. رسم عکس اسکیل‌شده با استفاده از sourceRect برای نمایش قسمت مرکزی
+        painter.drawPixmap(imageRect.toRect(), scaledSingerImage, sourceRect);
+
+        painter.setClipping(false); // مهم: پس از رسم، clipping را غیرفعال کنید
     } else {
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(20, 20, 20));
@@ -1316,8 +1343,8 @@ void home::drawVisualizerV3(QPainter& painter, const QSize& size)
 
     // Draw wave
     QPainterPath wavePath;
-    QColor neonColor(0, 191, 255);
-    QPen neonPen(currentVisualizerColor, 2);
+    // QColor neonColor(0, 191, 255); // This variable is not used if currentVisualizerColor is used for pen
+    QPen neonPen(currentVisualizerColor, 2); // Using currentVisualizerColor as per previous discussion
     neonPen.setCapStyle(Qt::RoundCap);
     painter.setPen(neonPen);
     painter.setBrush(Qt::NoBrush);
@@ -1325,6 +1352,7 @@ void home::drawVisualizerV3(QPainter& painter, const QSize& size)
     qreal waveCenterRadius = baseRadius + baseAmplitude;
     for (int i = 0; i < numPoints; ++i) {
         qreal angle = (qreal)i / numPoints * 360.0;
+        // Make sure radius doesn't go below baseRadius for drawing points
         qreal radius = qMax(baseRadius, waveCenterRadius + amplitudes[i]);
         qreal x = center.x() + radius * qCos(qDegreesToRadians(angle));
         qreal y = center.y() + radius * qSin(qDegreesToRadians(angle));
@@ -1343,8 +1371,9 @@ void home::drawVisualizerV3(QPainter& painter, const QSize& size)
         painter.setPen(glowPen);
         painter.drawPath(wavePath);
     };
-    drawGlow(neonColor, 50, 4);
-    drawGlow(neonColor, 20, 6);
+    // Using currentVisualizerColor for glow effect for consistency
+    drawGlow(currentVisualizerColor, 50, 4);
+    drawGlow(currentVisualizerColor, 20, 6);
 }
 
 // حالت‌های ثابت (وقتی موسیقی پخش نمی‌شود)
@@ -1399,10 +1428,35 @@ void home::drawStaticVisualizerV3(QPainter& painter, const QSize& size)
         painter.setClipPath(circlePath);
 
         qreal imageSize = baseRadius * 2.3;
-        QRectF imageRect(center.x() - baseRadius, center.y() - baseRadius, imageSize, imageSize);
-        painter.drawPixmap(imageRect.toRect(), currentSingerImage.scaled(
-                                                   imageRect.size().toSize(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
-        painter.setClipping(false);
+        // ۱. اطمینان از مرکزیت imageRect: (این بخش در پاسخ قبلی نیز اصلاح شد)
+        QRectF imageRect(center.x() - (imageSize / 2.0), center.y() - (imageSize / 2.0), imageSize, imageSize);
+
+        // ۲. عکس را با KeepAspectRatioByExpanding اسکیل می‌کنیم.
+        // این عکس اسکیل‌شده ممکن است بزرگتر از imageRect باشد.
+        QPixmap scaledSingerImage = currentSingerImage.scaled(
+            imageRect.size().toSize(),
+            Qt::KeepAspectRatioByExpanding,
+            Qt::SmoothTransformation
+            );
+
+        // ۳. محاسبه sourceRect برای گرفتن قسمت مرکزی عکس اسکیل‌شده
+        QRect sourceRect(0, 0, scaledSingerImage.width(), scaledSingerImage.height());
+
+        // اگر عرض عکس اسکیل‌شده از عرض ناحیه مقصد بزرگتر بود، آن را از مرکز برش می‌دهیم
+        if (scaledSingerImage.width() > imageRect.width()) {
+            sourceRect.setX((scaledSingerImage.width() - imageRect.width()) / 2);
+            sourceRect.setWidth(imageRect.width());
+        }
+        // اگر ارتفاع عکس اسکیل‌شده از ارتفاع ناحیه مقصد بزرگتر بود، آن را از مرکز برش می‌دهیم
+        if (scaledSingerImage.height() > imageRect.height()) {
+            sourceRect.setY((scaledSingerImage.height() - imageRect.height()) / 2);
+            sourceRect.setHeight(imageRect.height());
+        }
+
+        // ۴. رسم عکس اسکیل‌شده با استفاده از sourceRect برای نمایش قسمت مرکزی
+        painter.drawPixmap(imageRect.toRect(), scaledSingerImage, sourceRect);
+
+        painter.setClipping(false); // مهم: پس از رسم، clipping را غیرفعال کنید
     } else {
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(20, 20, 20));
@@ -1536,7 +1590,7 @@ void home::saveUserData(const QString& username)
     saveFile.write(saveDoc.toJson(QJsonDocument::Indented)); // ذخیره با فرمت خواناتر
     saveFile.close();
     qDebug() << "User data saved to:" << fileName;
-    QMessageBox::information(this, "ذخیره موفق", "اطلاعات کاربر با موفقیت ذخیره شد!");
+    // QMessageBox::information(this, "ذخیره موفق", "اطلاعات کاربر با موفقیت ذخیره شد!");
 }
 
 void home::loadUserData(const QString& username)
@@ -1553,7 +1607,7 @@ void home::loadUserData(const QString& username)
 
     if (!loadFile.exists()) {
         qDebug() << "No saved data found for user:" << username;
-        QMessageBox::information(this, "بارگذاری", "هیچ اطلاعات ذخیره شده‌ای برای این کاربر پیدا نشد. تنظیمات پیش‌فرض اعمال می‌شود.");
+        // QMessageBox::information(this, "بارگذاری", "هیچ اطلاعات ذخیره شده‌ای برای این کاربر پیدا نشد. تنظیمات پیش‌فرض اعمال می‌شود.");
         // می‌توانید اینجا پلی‌لیست‌ها و صف‌های پیش‌فرض را ایجاد کنید
         return;
     }
@@ -1699,7 +1753,7 @@ void home::loadUserData(const QString& username)
     }
     loadFile.close();
     qDebug() << "User data loaded for:" << username;
-    QMessageBox::information(this, "بارگذاری موفق", "اطلاعات کاربر با موفقیت بارگذاری شد!");
+    // QMessageBox::information(this, "بارگذاری موفق", "اطلاعات کاربر با موفقیت بارگذاری شد!");
 }
 
 void home::handlePlayPauseFromNetwork(const QString &songTitle, const QString &action, qint64 pos)
@@ -1897,58 +1951,58 @@ void home::sendCurrentPlaylist()
 
 // و این را به سیگنال clientConnected در on_pushButton_2_clicked اضافه کنید:
 
-// QImage home::extractCoverArtFromMp3(const QString &filePath) {
-//     QImage coverQImg;
+QImage home::extractCoverArtFromMp3(const QString &filePath) {
+    QImage coverQImg;
 
-//     QFileInfo fileInfo(filePath);
-//     if (!fileInfo.exists()) {
-//         qDebug() << "Error: MP3 file does not exist at path:" << filePath;
-//         return coverQImg;
-//     }
-//     if (!fileInfo.isFile()) {
-//         qDebug() << "Error: Path is not a file:" << filePath;
-//         return coverQImg;
-//     }
+    QFileInfo fileInfo(filePath);
+    if (!fileInfo.exists()) {
+        qDebug() << "Error: MP3 file does not exist at path:" << filePath;
+        return coverQImg;
+    }
+    if (!fileInfo.isFile()) {
+        qDebug() << "Error: Path is not a file:" << filePath;
+        return coverQImg;
+    }
 
-//     TagLib::MPEG::File audioFile(filePath.toLocal8Bit().constData());
+    TagLib::MPEG::File audioFile(filePath.toLocal8Bit().constData());
 
-//     if (!audioFile.isValid()) {
-//         qDebug() << "Error: Invalid MP3 file or could not be opened:" << filePath;
-//         return coverQImg;
-//     }
+    if (!audioFile.isValid()) {
+        qDebug() << "Error: Invalid MP3 file or could not be opened:" << filePath;
+        return coverQImg;
+    }
 
-//     TagLib::ID3v2::Tag *id3v2tag = audioFile.ID3v2Tag();
+    TagLib::ID3v2::Tag *id3v2tag = audioFile.ID3v2Tag();
 
-//     if (id3v2tag) {
-//         TagLib::ID3v2::FrameList frameList = id3v2tag->frameList("APIC");
+    if (id3v2tag) {
+        TagLib::ID3v2::FrameList frameList = id3v2tag->frameList("APIC");
 
-//         if (!frameList.isEmpty()) {
-//             TagLib::ID3v2::AttachedPictureFrame *coverImg =
-//                 static_cast<TagLib::ID3v2::AttachedPictureFrame *>(frameList.front());
+        if (!frameList.isEmpty()) {
+            TagLib::ID3v2::AttachedPictureFrame *coverImg =
+                static_cast<TagLib::ID3v2::AttachedPictureFrame *>(frameList.front());
 
-//             if (coverImg) {
-//                 coverQImg.loadFromData(
-//                     reinterpret_cast<const uchar *>(coverImg->picture().data()),
-//                     coverImg->picture().size()
-//                     );
+            if (coverImg) {
+                coverQImg.loadFromData(
+                    reinterpret_cast<const uchar *>(coverImg->picture().data()),
+                    coverImg->picture().size()
+                    );
 
-//                 if (!coverQImg.isNull()) {
-//                     qDebug() << "SUCCESS: Cover art extracted! Dimensions:" << coverQImg.size();
-//                 } else {
-//                     qDebug() << "WARNING: Image data from TagLib could not be loaded into QImage (possibly unsupported format).";
-//                 }
-//             } else {
-//                 qDebug() << "WARNING: AttachedPictureFrame found but is invalid.";
-//             }
-//         } else {
-//             qDebug() << "INFO: No 'APIC' (cover art) frame found in ID3v2 tag.";
-//         }
-//     } else {
-//         qDebug() << "INFO: ID3v2 tag not found in the MP3 file. Cover art is usually stored here.";
-//     }
+                if (!coverQImg.isNull()) {
+                    qDebug() << "SUCCESS: Cover art extracted! Dimensions:" << coverQImg.size();
+                } else {
+                    qDebug() << "WARNING: Image data from TagLib could not be loaded into QImage (possibly unsupported format).";
+                }
+            } else {
+                qDebug() << "WARNING: AttachedPictureFrame found but is invalid.";
+            }
+        } else {
+            qDebug() << "INFO: No 'APIC' (cover art) frame found in ID3v2 tag.";
+        }
+    } else {
+        qDebug() << "INFO: ID3v2 tag not found in the MP3 file. Cover art is usually stored here.";
+    }
 
-//     return coverQImg;
-// }
+    return coverQImg;
+}
 
 QString home::getLocalIPv4Address()
 {

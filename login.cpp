@@ -26,15 +26,17 @@ void Login::doLogin()
     if (user_name.isEmpty()) {
         //QMessageBox::warning(menu, "Error", "Please enter both username and password");
         menu->ui->errLogUser->setText("لطفا نام کاربری خود را وارد کنید");
+        menu->ui->logUsername->setFocus();
         return;
     }
     else if(password.isEmpty()){
         menu->ui->errLogPass->setText("لطفا رمز عبور خود را وارد کنید");
+        menu->ui->logPassword->setFocus();
         return;
     }
 
     if (checkCredentials(user_name, password)) {
-        QMessageBox::information(menu, "Success", "Login successful!");
+        // QMessageBox::information(menu, "Success", "Login successful!");
         Panel_User *p = new Panel_User();
         p->set_curuser(getCurrentUser());
         p->show();
@@ -77,11 +79,13 @@ bool Login::checkCredentials(const QString& username, const QString& password)
             }
             else {
                 menu->ui->errLogPass->setText("رمز عبور نادرست است");
+                menu->ui->logPassword->setFocus();
                 return false;
             }
         }
     }
     menu->ui->errLogUser->setText("کاربری با این نام پیدا نشد");
+    menu->ui->logUsername->setFocus();
 
     file.close();
     return false;

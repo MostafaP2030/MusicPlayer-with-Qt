@@ -42,7 +42,7 @@ HEADERS += \
     user.h \
     panel_user.h \
     info.h \
-	home.h \
+    home.h \
     style_playlistitem.h \
     video.h\
     serverdialog.h\
@@ -63,3 +63,5 @@ FORMS += \
 
 RESOURCES += \
         resources.qrc
+
+RC_FILE = icon.rc

@@ -6,37 +6,295 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>523</width>
-    <height>280</height>
+    <width>772</width>
+    <height>374</height>
    </rect>
   </property>
   <property name="windowTitle">
    <string>Panel</string>
   </property>
   <layout class="QGridLayout" name="gridLayout">
-   <item row="2" column="0">
-    <widget class="QPushButton" name="pushButton_2">
-     <property name="text">
-      <string>Exit</string>
-     </property>
-    </widget>
-   </item>
-   <item row="1" column="0">
-    <widget class="QPushButton" name="pushButton">
-     <property name="text">
-      <string>user info</string>
-     </property>
-    </widget>
-   </item>
+   <property name="leftMargin">
+    <number>0</number>
+   </property>
+   <property name="topMargin">
+    <number>0</number>
+   </property>
+   <property name="rightMargin">
+    <number>0</number>
+   </property>
+   <property name="bottomMargin">
+    <number>0</number>
+   </property>
    <item row="0" column="0">
-    <widget class="QPushButton" name="pushButton_3">
-     <property name="text">
-      <string>MusicPlayer</string>
+    <widget class="QWidget" name="main" native="true">
+     <property name="minimumSize">
+      <size>
+       <width>600</width>
+       <height>210</height>
+      </size>
      </property>
+     <property name="maximumSize">
+      <size>
+       <width>600</width>
+       <height>210</height>
+      </size>
+     </property>
+     <property name="styleSheet">
+      <string notr="true">#main{
+	background-color: rgba(0, 0, 0, 120);
+	border: 1px solid rgba(255, 255, 255, 80);
+	border-radius: 20px;
+}</string>
+     </property>
+     <layout class="QHBoxLayout" name="horizontalLayout">
+      <property name="bottomMargin">
+       <number>5</number>
+      </property>
+      <item>
+       <widget class="QWidget" name="widget_2" native="true">
+        <layout class="QVBoxLayout" name="verticalLayout">
+         <property name="bottomMargin">
+          <number>5</number>
+         </property>
+         <item>
+          <widget class="QPushButton" name="exit">
+           <property name="minimumSize">
+            <size>
+             <width>150</width>
+             <height>150</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>150</width>
+             <height>150</height>
+            </size>
+           </property>
+           <property name="styleSheet">
+            <string notr="true">#exit{
+	background-color: qlineargradient(spread:pad, x1:0, y1:0, x2:1, y2:0,
+                                  stop:0 rgba(10, 10, 30, 255),
+                                  stop:0.5 rgba(0, 100, 150, 180),
+                                  stop:1 rgba(0, 255, 255, 120));
+	border: 2px solid #00faff;  /* آبی نئونی درخشان */
+	border-radius: 10px;
+}
+#exit:hover {
+   background-color: qlineargradient(spread:pad, x1:0, y1:0, x2:1, y2:0,
+                                      stop:0 rgba(80, 0, 80, 255),             /* تیره‌تر از قبل */
+                                      stop:1 rgba(255, 20, 147, 180));        /* صورتی درخشان */
+    border: 2px solid #ff00ff;
+}</string>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+           <property name="icon">
+            <iconset resource="resources.qrc">
+             <normaloff>:/JukeBox/Icon/ExitLogo.png</normaloff>:/JukeBox/Icon/ExitLogo.png</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>120</width>
+             <height>120</height>
+            </size>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="labelExit">
+           <property name="maximumSize">
+            <size>
+             <width>150</width>
+             <height>16777215</height>
+            </size>
+           </property>
+           <property name="font">
+            <font>
+             <italic>true</italic>
+             <bold>true</bold>
+            </font>
+           </property>
+           <property name="styleSheet">
+            <string notr="true">color: #00faff;</string>
+           </property>
+           <property name="text">
+            <string>Exit</string>
+           </property>
+           <property name="alignment">
+            <set>Qt::AlignmentFlag::AlignCenter</set>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QWidget" name="widget_3" native="true">
+        <layout class="QVBoxLayout" name="verticalLayout_2">
+         <property name="bottomMargin">
+          <number>5</number>
+         </property>
+         <item>
+          <widget class="QPushButton" name="musicPlayer">
+           <property name="minimumSize">
+            <size>
+             <width>150</width>
+             <height>150</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>150</width>
+             <height>150</height>
+            </size>
+           </property>
+           <property name="styleSheet">
+            <string notr="true">#musicPlayer{
+	background-color: qlineargradient(spread:pad, x1:0, y1:0, x2:1, y2:0,
+                                  stop:0 rgba(10, 10, 30, 255),
+                                  stop:0.5 rgba(0, 100, 150, 180),
+                                  stop:1 rgba(0, 255, 255, 120));
+	border: 2px solid #00faff;  /* آبی نئونی درخشان */
+	border-radius: 10px;
+}
+#musicPlayer:hover {
+   background-color: qlineargradient(spread:pad, x1:0, y1:0, x2:1, y2:0,
+                                      stop:0 rgba(80, 0, 80, 255),             /* تیره‌تر از قبل */
+                                      stop:1 rgba(255, 20, 147, 180));        /* صورتی درخشان */
+    border: 2px solid #ff00ff;
+}</string>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+           <property name="icon">
+            <iconset resource="resources.qrc">
+             <normaloff>:/JukeBox/Icon/musicLogo.png</normaloff>:/JukeBox/Icon/musicLogo.png</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>120</width>
+             <height>120</height>
+            </size>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="labelMusic">
+           <property name="maximumSize">
+            <size>
+             <width>150</width>
+             <height>16777215</height>
+            </size>
+           </property>
+           <property name="font">
+            <font>
+             <italic>true</italic>
+             <bold>true</bold>
+            </font>
+           </property>
+           <property name="styleSheet">
+            <string notr="true">color: #00faff;</string>
+           </property>
+           <property name="text">
+            <string>Music Player</string>
+           </property>
+           <property name="alignment">
+            <set>Qt::AlignmentFlag::AlignCenter</set>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QWidget" name="widget_4" native="true">
+        <layout class="QVBoxLayout" name="verticalLayout_3">
+         <property name="bottomMargin">
+          <number>5</number>
+         </property>
+         <item>
+          <widget class="QPushButton" name="userInfo">
+           <property name="minimumSize">
+            <size>
+             <width>150</width>
+             <height>150</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>150</width>
+             <height>150</height>
+            </size>
+           </property>
+           <property name="styleSheet">
+            <string notr="true">#userInfo{
+	background-color: qlineargradient(spread:pad, x1:0, y1:0, x2:1, y2:0,
+                                  stop:0 rgba(10, 10, 30, 255),
+                                  stop:0.5 rgba(0, 100, 150, 180),
+                                  stop:1 rgba(0, 255, 255, 120));
+	border: 2px solid #00faff;  /* آبی نئونی درخشان */
+	border-radius: 10px;
+}
+#userInfo:hover {
+   background-color: qlineargradient(spread:pad, x1:0, y1:0, x2:1, y2:0,
+                                      stop:0 rgba(80, 0, 80, 255),             /* تیره‌تر از قبل */
+                                      stop:1 rgba(255, 20, 147, 180));        /* صورتی درخشان */
+    border: 2px solid #ff00ff;
+}</string>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+           <property name="icon">
+            <iconset resource="resources.qrc">
+             <normaloff>:/JukeBox/Icon/personLogo.png</normaloff>:/JukeBox/Icon/personLogo.png</iconset>
+           </property>
+           <property name="iconSize">
+            <size>
+             <width>120</width>
+             <height>120</height>
+            </size>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="labelUser">
+           <property name="maximumSize">
+            <size>
+             <width>150</width>
+             <height>16777215</height>
+            </size>
+           </property>
+           <property name="font">
+            <font>
+             <italic>true</italic>
+             <bold>true</bold>
+            </font>
+           </property>
+           <property name="styleSheet">
+            <string notr="true">color: #00faff;</string>
+           </property>
+           <property name="text">
+            <string>User Info</string>
+           </property>
+           <property name="alignment">
+            <set>Qt::AlignmentFlag::AlignCenter</set>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+     </layout>
     </widget>
    </item>
   </layout>
  </widget>
- <resources/>
+ <resources>
+  <include location="resources.qrc"/>
+ </resources>
  <connections/>
 </ui>

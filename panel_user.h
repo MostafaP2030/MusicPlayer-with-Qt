@@ -1,6 +1,8 @@
 #ifndef PANEL_USER_H
 #define PANEL_USER_H
 
+#include <QMap>
+#include <QLabel>
 #include <QWidget>
 #include "user.h"
 #include "info.h"
@@ -19,15 +21,21 @@ public:
     ~Panel_User();
     void set_curuser(User& _user);
 private slots:
-    void on_pushButton_2_clicked();
+    void on_exit_clicked();
 
-    void on_pushButton_clicked();
+    void on_musicPlayer_clicked();
 
-    void on_pushButton_3_clicked(); //***
+    void on_userInfo_clicked();
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     Ui::Panel_User *ui;
     User currentUser;
+    QMap<QWidget*, QLabel*> hoverLabelMap;
 };
 
 #endif // PANEL_USER_H

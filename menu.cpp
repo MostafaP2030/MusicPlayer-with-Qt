@@ -102,31 +102,42 @@ void Menu::cleanLabels()
         ui->upName->setText("");
         ui->upPassword->setText("");
         ui->upEmail->setText("");
+
+        ui->errUpEmail->setText("");
+        ui->errUpName->setText("");
+        ui->errUpPass->setText("");
+        ui->errUpUser->setText("");
     }
     else{
         ui->logUsername->setText("");
         ui->logPassword->setText("");
+
+        ui->errLogPass->setText("");
+        ui->errLogUser->setText("");
     }
 }
 
 
 void Menu::on_login_clicked()
 {
-    login->doLogin();
     ui->main->setFocus();
+    login->doLogin();  
 }
 
 
 void Menu::on_signUp_clicked()
 {
-    sign_up->create_account();
     ui->main->setFocus();
+    sign_up->create_account();
 }
 
 
 void Menu::on_buttonForget_clicked()
 {
     Forget* f = new Forget (this);
+
+    f->setWindowModality(Qt::ApplicationModal); // یا Qt::WindowModal
+    f->setWindowFlags(Qt::Dialog);             // یا Qt::Window برای ظاهر مستقل
     f->show();
 }
 
