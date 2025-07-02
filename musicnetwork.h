@@ -35,6 +35,9 @@ signals:
     void clientDisconnected(const QString& address); // وقتی کلاینت قطع میشه
     void networkError(const QString& error);
     void serverStarted(quint16 port);
+
+    void fileRequestedFromNetwork(const QString& songTitle, QTcpSocket* requester);
+    void fileReceivedFromNetwork(const QString& songTitle, const QString& fileName, const QByteArray& fileData);
 private slots:
     void handleIncomingMessage(QTcpSocket* socket);
     void handleSocketError(QAbstractSocket::SocketError socketError);

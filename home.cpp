@@ -128,6 +128,12 @@ home::home(QWidget *parent)
     connect(ui->tab_playlist->tabBar(), &QTabBar::customContextMenuRequested,
             this, &home::on_playlist_tab_right_click);
 
+    connect(musicNetwork, &MusicNetwork::fileRequestedFromNetwork,
+            this, &home::sendFileToNetwork);
+
+    connect(musicNetwork, &MusicNetwork::fileReceivedFromNetwork,
+            this, &home::addReceivedFileToTable);
+
     // **************  Picture Music  **********************
     QPixmap pix(":/JukeBox/Icon/cover.png");
     ui->moje->setPixmap(pix);
@@ -239,11 +245,11 @@ void home::playMusic(const QString &filePath)
     player->play();
     updatePlayButtonIcon(); // Call the helper function
 
-    QPixmap pix = QPixmap::fromImage(extractCoverArtFromMp3(filePath));
-    if (pix.isNull())
-        currentSingerImage = QPixmap(":/JukeBox/Icon/cover.png");
-    else
-        currentSingerImage = pix;
+    // QPixmap pix = QPixmap::fromImage(extractCoverArtFromMp3(filePath));
+    // if (pix.isNull())
+    //     currentSingerImage = QPixmap(":/JukeBox/Icon/cover.png");
+    // else
+    //     currentSingerImage = pix;
 }
 
 void home::on_pushButton_4_clicked()
@@ -1758,11 +1764,12 @@ void home::loadUserData(const QString& username)
 
 void home::handlePlayPauseFromNetwork(const QString &songTitle, const QString &action, qint64 pos)
 {
+    qDebug() << "Network request: handlePlayPauseFromNetwork" << songTitle << action << pos;
+
     if (!musicNetwork) return;
 
     isRemoteChange = true;
 
-    // پیدا کردن آهنگ در جدول
     int foundRow = -1;
     for (int row = 0; row < ui->tableMusic->rowCount(); ++row) {
         if (ui->tableMusic->item(row, c_title) &&
@@ -1773,17 +1780,15 @@ void home::handlePlayPauseFromNetwork(const QString &songTitle, const QString &a
     }
 
     if (foundRow != -1) {
+        qDebug() << "Song not found in table! Requesting from network:" << songTitle;
+
         QString filePath = ui->tableMusic->item(foundRow, c_address)->text();
 
-        // اگر آهنگ عوض شده
         if (player->source().toLocalFile() != filePath) {
             player->setSource(QUrl::fromLocalFile(filePath));
         }
-
-        // تنظیم موقعیت پخش
         player->setPosition(pos);
 
-        // اجرای اکشن
         if (action == "play") {
             player->play();
         } else if (action == "pause") {
@@ -1791,9 +1796,18 @@ void home::handlePlayPauseFromNetwork(const QString &songTitle, const QString &a
         } else if (action == "stop") {
             player->stop();
         }
-
         set_info();
         updatePlayButtonIcon();
+    } else {
+        QJsonObject msg;
+        msg["action"] = "request_file";
+        msg["song_title"] = songTitle;
+        if (musicNetwork->isServer())
+            musicNetwork->broadcastToClients(msg);
+        else
+            musicNetwork->sendToServer(msg);
+        isRemoteChange = false;
+        return; // خیلی مهم!
     }
 
     isRemoteChange = false;
@@ -1951,58 +1965,58 @@ void home::sendCurrentPlaylist()
 
 // و این را به سیگنال clientConnected در on_pushButton_2_clicked اضافه کنید:
 
-QImage home::extractCoverArtFromMp3(const QString &filePath) {
-    QImage coverQImg;
+// QImage home::extractCoverArtFromMp3(const QString &filePath) {
+//     QImage coverQImg;
 
-    QFileInfo fileInfo(filePath);
-    if (!fileInfo.exists()) {
-        qDebug() << "Error: MP3 file does not exist at path:" << filePath;
-        return coverQImg;
-    }
-    if (!fileInfo.isFile()) {
-        qDebug() << "Error: Path is not a file:" << filePath;
-        return coverQImg;
-    }
+//     QFileInfo fileInfo(filePath);
+//     if (!fileInfo.exists()) {
+//         qDebug() << "Error: MP3 file does not exist at path:" << filePath;
+//         return coverQImg;
+//     }
+//     if (!fileInfo.isFile()) {
+//         qDebug() << "Error: Path is not a file:" << filePath;
+//         return coverQImg;
+//     }
 
-    TagLib::MPEG::File audioFile(filePath.toLocal8Bit().constData());
+//     TagLib::MPEG::File audioFile(filePath.toLocal8Bit().constData());
 
-    if (!audioFile.isValid()) {
-        qDebug() << "Error: Invalid MP3 file or could not be opened:" << filePath;
-        return coverQImg;
-    }
+//     if (!audioFile.isValid()) {
+//         qDebug() << "Error: Invalid MP3 file or could not be opened:" << filePath;
+//         return coverQImg;
+//     }
 
-    TagLib::ID3v2::Tag *id3v2tag = audioFile.ID3v2Tag();
+//     TagLib::ID3v2::Tag *id3v2tag = audioFile.ID3v2Tag();
 
-    if (id3v2tag) {
-        TagLib::ID3v2::FrameList frameList = id3v2tag->frameList("APIC");
+//     if (id3v2tag) {
+//         TagLib::ID3v2::FrameList frameList = id3v2tag->frameList("APIC");
 
-        if (!frameList.isEmpty()) {
-            TagLib::ID3v2::AttachedPictureFrame *coverImg =
-                static_cast<TagLib::ID3v2::AttachedPictureFrame *>(frameList.front());
+//         if (!frameList.isEmpty()) {
+//             TagLib::ID3v2::AttachedPictureFrame *coverImg =
+//                 static_cast<TagLib::ID3v2::AttachedPictureFrame *>(frameList.front());
 
-            if (coverImg) {
-                coverQImg.loadFromData(
-                    reinterpret_cast<const uchar *>(coverImg->picture().data()),
-                    coverImg->picture().size()
-                    );
+//             if (coverImg) {
+//                 coverQImg.loadFromData(
+//                     reinterpret_cast<const uchar *>(coverImg->picture().data()),
+//                     coverImg->picture().size()
+//                     );
 
-                if (!coverQImg.isNull()) {
-                    qDebug() << "SUCCESS: Cover art extracted! Dimensions:" << coverQImg.size();
-                } else {
-                    qDebug() << "WARNING: Image data from TagLib could not be loaded into QImage (possibly unsupported format).";
-                }
-            } else {
-                qDebug() << "WARNING: AttachedPictureFrame found but is invalid.";
-            }
-        } else {
-            qDebug() << "INFO: No 'APIC' (cover art) frame found in ID3v2 tag.";
-        }
-    } else {
-        qDebug() << "INFO: ID3v2 tag not found in the MP3 file. Cover art is usually stored here.";
-    }
+//                 if (!coverQImg.isNull()) {
+//                     qDebug() << "SUCCESS: Cover art extracted! Dimensions:" << coverQImg.size();
+//                 } else {
+//                     qDebug() << "WARNING: Image data from TagLib could not be loaded into QImage (possibly unsupported format).";
+//                 }
+//             } else {
+//                 qDebug() << "WARNING: AttachedPictureFrame found but is invalid.";
+//             }
+//         } else {
+//             qDebug() << "INFO: No 'APIC' (cover art) frame found in ID3v2 tag.";
+//         }
+//     } else {
+//         qDebug() << "INFO: ID3v2 tag not found in the MP3 file. Cover art is usually stored here.";
+//     }
 
-    return coverQImg;
-}
+//     return coverQImg;
+// }
 
 QString home::getLocalIPv4Address()
 {
@@ -2166,4 +2180,53 @@ void home::on_playlist_tab_right_click(const QPoint& pos)
         ui->tab_playlist->removeTab(index);
         tab->deleteLater();
     }
+}
+
+void home::sendFileToNetwork(const QString& songTitle, QTcpSocket* socket)
+{
+    qDebug() << "sendFileToNetwork called for:" << songTitle;
+
+    QString filePath = "";
+    for (int row = 0; row < ui->tableMusic->rowCount(); ++row) {
+        if (ui->tableMusic->item(row, c_title) &&
+            ui->tableMusic->item(row, c_title)->text() == songTitle) {
+            filePath = ui->tableMusic->item(row, c_address)->text();
+            break;
+        }
+    }
+    if (filePath.isEmpty()) return;
+
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly)) return;
+    QByteArray fileData = file.readAll();
+
+    QJsonObject msg;
+    msg["action"] = "send_file";
+    msg["song_title"] = songTitle;
+    msg["file_name"] = QFileInfo(filePath).fileName();
+    msg["file_size"] = fileData.size();
+
+    QJsonDocument doc(msg);
+    QByteArray jsonMsg = doc.toJson(QJsonDocument::Compact) + "\n";
+    socket->write(jsonMsg);
+    socket->write(fileData);
+}
+
+void home::addReceivedFileToTable(const QString& songTitle, const QString& fileName, const QByteArray& fileData)
+{
+    qDebug() << "addReceivedFileToTable called for:" << songTitle << "fileName:" << fileName << "size:" << fileData.size();
+
+    QString destPath = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/" + fileName;
+    QFile outFile(destPath);
+    if (!outFile.open(QIODevice::WriteOnly)) return;
+    outFile.write(fileData);
+    outFile.close();
+
+    int row = ui->tableMusic->rowCount();
+    ui->tableMusic->insertRow(row);
+    ui->tableMusic->setItem(row, c_address, new QTableWidgetItem(destPath));
+    extractMetadata(destPath, row);
+    ui->tableMusic->resizeColumnsToContents();
+
+    playMusic(destPath); // بلافاصله پخش کن
 }
