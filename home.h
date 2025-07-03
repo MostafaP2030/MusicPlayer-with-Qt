@@ -175,6 +175,7 @@ private:
     void on_list_item_right_click(const QPoint &pos);
     void on_playlist_tab_right_click(const QPoint &pos);
     void on_queue_tab_right_click(const QPoint &pos);
+    void stripCoverFromMp3(const QString &filePath);
 };
 
 #endif // HOME_H

@@ -148,9 +148,18 @@ void MusicNetwork::handleIncomingMessage(QTcpSocket* socket)
             continue;
         }
 
-        if (server && socket != nullptr && action != "send_file" && action != "request_file") {
-            broadcastToClients(obj);
+        if (!action.isEmpty() && action != "send_file" && action != "request_file") {
+            if (server && socket != nullptr) {
+                broadcastToClients(obj);  // سرور پیام را به دیگر کلاینت‌ها پخش می‌کند
+            }
         }
+        else if (action == "file_not_found") {
+            QString title = obj["song_title"].toString();
+            qWarning() << "Requested song not found on sender side:" << title;
+            emit networkError("File not found on remote: " + title);
+            continue;
+        }
+
 
         emit playPauseFromNetwork(songTitle, action, position);
     }
