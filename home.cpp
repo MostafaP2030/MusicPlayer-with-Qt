@@ -282,11 +282,11 @@ void home::playMusic(const QString &filePath)
     player->play();
     updatePlayButtonIcon();
 
-    // QPixmap pix = QPixmap::fromImage(extractCoverArtFromMp3(filePath));
-    // if (pix.isNull())
-    //     currentSingerImage = QPixmap(":/JukeBox/Icon/cover.png");
-    // else
-    //     currentSingerImage = pix;
+    QPixmap pix = QPixmap::fromImage(extractCoverArtFromMp3(filePath));
+    if (pix.isNull())
+        currentSingerImage = QPixmap(":/JukeBox/Icon/cover.png");
+    else
+        currentSingerImage = pix;
 }
 
 void home::on_pushButton_4_clicked()
@@ -385,6 +385,7 @@ void home::on_tableMusic_doubleClicked(const QModelIndex &index)
 
     set_info();
 }
+
 void home::stopMusic()
 {
     if (player) player->stop();
@@ -1924,12 +1925,12 @@ void home::on_pushButton_3_clicked()
     // نمایش وضعیت اتصال
     connect(musicNetwork->getClientSocket(), &QTcpSocket::connected, this, [this, serverIp, port]() {
         updateNetworkStatus("Connected to server: " + serverIp + ":" + QString::number(port));
-        QMessageBox::information(this, "Connected", "Connected to server successfully.");
+        //QMessageBox::information(this, "Connected", "Connected to server successfully.");
     });
 
     connect(musicNetwork->getClientSocket(), &QTcpSocket::disconnected, this, [this]() {
         updateNetworkStatus("Disconnected from server.");
-        QMessageBox::warning(this, "Disconnected", "Lost connection to server.");
+        //QMessageBox::warning(this, "Disconnected", "Lost connection to server.");
     });
 }
 void home::sendNetworkPlaybackState()
@@ -2053,58 +2054,58 @@ void home::sendCurrentPlaylist()
 
 // و این را به سیگنال clientConnected در on_pushButton_2_clicked اضافه کنید:
 
-// QImage home::extractCoverArtFromMp3(const QString &filePath) {
-//     QImage coverQImg;
+QImage home::extractCoverArtFromMp3(const QString &filePath) {
+    QImage coverQImg;
 
-//     QFileInfo fileInfo(filePath);
-//     if (!fileInfo.exists()) {
-//         qDebug() << "Error: MP3 file does not exist at path:" << filePath;
-//         return coverQImg;
-//     }
-//     if (!fileInfo.isFile()) {
-//         qDebug() << "Error: Path is not a file:" << filePath;
-//         return coverQImg;
-//     }
+    QFileInfo fileInfo(filePath);
+    if (!fileInfo.exists()) {
+        qDebug() << "Error: MP3 file does not exist at path:" << filePath;
+        return coverQImg;
+    }
+    if (!fileInfo.isFile()) {
+        qDebug() << "Error: Path is not a file:" << filePath;
+        return coverQImg;
+    }
 
-//     TagLib::MPEG::File audioFile(filePath.toLocal8Bit().constData());
+    TagLib::MPEG::File audioFile(filePath.toLocal8Bit().constData());
 
-//     if (!audioFile.isValid()) {
-//         qDebug() << "Error: Invalid MP3 file or could not be opened:" << filePath;
-//         return coverQImg;
-//     }
+    if (!audioFile.isValid()) {
+        qDebug() << "Error: Invalid MP3 file or could not be opened:" << filePath;
+        return coverQImg;
+    }
 
-//     TagLib::ID3v2::Tag *id3v2tag = audioFile.ID3v2Tag();
+    TagLib::ID3v2::Tag *id3v2tag = audioFile.ID3v2Tag();
 
-//     if (id3v2tag) {
-//         TagLib::ID3v2::FrameList frameList = id3v2tag->frameList("APIC");
+    if (id3v2tag) {
+        TagLib::ID3v2::FrameList frameList = id3v2tag->frameList("APIC");
 
-//         if (!frameList.isEmpty()) {
-//             TagLib::ID3v2::AttachedPictureFrame *coverImg =
-//                 static_cast<TagLib::ID3v2::AttachedPictureFrame *>(frameList.front());
+        if (!frameList.isEmpty()) {
+            TagLib::ID3v2::AttachedPictureFrame *coverImg =
+                static_cast<TagLib::ID3v2::AttachedPictureFrame *>(frameList.front());
 
-//             if (coverImg) {
-//                 coverQImg.loadFromData(
-//                     reinterpret_cast<const uchar *>(coverImg->picture().data()),
-//                     coverImg->picture().size()
-//                     );
+            if (coverImg) {
+                coverQImg.loadFromData(
+                    reinterpret_cast<const uchar *>(coverImg->picture().data()),
+                    coverImg->picture().size()
+                    );
 
-//                 if (!coverQImg.isNull()) {
-//                     qDebug() << "SUCCESS: Cover art extracted! Dimensions:" << coverQImg.size();
-//                 } else {
-//                     qDebug() << "WARNING: Image data from TagLib could not be loaded into QImage (possibly unsupported format).";
-//                 }
-//             } else {
-//                 qDebug() << "WARNING: AttachedPictureFrame found but is invalid.";
-//             }
-//         } else {
-//             qDebug() << "INFO: No 'APIC' (cover art) frame found in ID3v2 tag.";
-//         }
-//     } else {
-//         qDebug() << "INFO: ID3v2 tag not found in the MP3 file. Cover art is usually stored here.";
-//     }
+                if (!coverQImg.isNull()) {
+                    qDebug() << "SUCCESS: Cover art extracted! Dimensions:" << coverQImg.size();
+                } else {
+                    qDebug() << "WARNING: Image data from TagLib could not be loaded into QImage (possibly unsupported format).";
+                }
+            } else {
+                qDebug() << "WARNING: AttachedPictureFrame found but is invalid.";
+            }
+        } else {
+            qDebug() << "INFO: No 'APIC' (cover art) frame found in ID3v2 tag.";
+        }
+    } else {
+        qDebug() << "INFO: ID3v2 tag not found in the MP3 file. Cover art is usually stored here.";
+    }
 
-//     return coverQImg;
-// }
+    return coverQImg;
+}
 
 QString home::getLocalIPv4Address()
 {
