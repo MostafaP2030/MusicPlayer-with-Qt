@@ -144,7 +144,7 @@ void MusicNetwork::handleIncomingMessage(QTcpSocket* socket)
         qint64 position = obj["position"].toVariant().toLongLong();
 
         if ((action.isEmpty() || songTitle.isEmpty()) && action != "playlist_sync") {
-            emit networkError("Invalid message data");
+            // emit networkError("Invalid message data");
             continue;
         }
 

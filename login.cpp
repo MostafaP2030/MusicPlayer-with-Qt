@@ -50,7 +50,8 @@ bool Login::checkCredentials(const QString& username, const QString& password)
 {
     QFile file("users.txt");
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        // QMessageBox::critical(menu, "Error", "Could not open users file");
+        menu->ui->errLogUser->setText("کاربری با این نام پیدا نشد");
+        menu->ui->logUsername->setFocus();
         return false;
     }
 
