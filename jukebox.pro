@@ -1,9 +1,9 @@
 QT += core gui widgets multimedia
-# INCLUDEPATH += C:/taggg/taglib
-# INCLUDEPATH += C:/taggg/taglib/toolkit
-# INCLUDEPATH += C:/taggg/taglib/mpeg
-# INCLUDEPATH += C:/taggg/taglib/mpeg/id3v2
-# LIBS += -LC:\taggg\taglib\build\taglib\Release -ltag
+INCLUDEPATH += C:/taggg/taglib
+INCLUDEPATH += C:/taggg/taglib/toolkit
+INCLUDEPATH += C:/taggg/taglib/mpeg
+INCLUDEPATH += C:/taggg/taglib/mpeg/id3v2
+LIBS += -LC:\taggg\taglib\build\taglib\Release -ltag
 CONFIG += c++17
 
 QMAKE_CXXFLAGS += -MD
