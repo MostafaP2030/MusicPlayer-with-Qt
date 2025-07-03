@@ -22,7 +22,10 @@ void style_playlistitem::paint(QPainter* painter, const QStyleOptionViewItem& op
     QFont titleFont = painter->font();
     titleFont.setBold(true);
     painter->setFont(titleFont);
-    painter->drawText(rect.adjusted(10, 5, -10, -20), title);
+    QFontMetrics fm(titleFont);
+    QString elidedTitle = fm.elidedText(title, Qt::ElideRight, rect.width() - 20);
+    painter->drawText(rect.adjusted(10, 5, -10, -20), Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, elidedTitle);
+
 
     QFont infoFont = painter->font();
     infoFont.setBold(false);

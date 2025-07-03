@@ -1,4 +1,6 @@
 #include "home.h"
+#include <QProcess>
+#include <QThread>
 #define c_address 4
 #define c_size 5
 #define c_artist 2
@@ -237,13 +239,46 @@ void home::on_addMusic_clicked()
 
 void home::playMusic(const QString &filePath)
 {
-    if (!audioOutput) {
-        audioOutput = new QAudioOutput(this);
-        player->setAudioOutput(audioOutput);
+    qDebug() << "Attempting to play file:" << filePath;
+    QFileInfo info(filePath);
+    if (!info.exists() || !info.isFile()) {
+        QMessageBox::warning(this, "خطا", "فایل پیدا نشد:\n" + filePath);
+        qWarning() << "File does not exist or is not a file:" << filePath;
+        return;
     }
-    player->setSource(QUrl::fromLocalFile(filePath));
+
+    // بررسی اندازه فایل
+    if (info.size() < 50 * 1024) {
+        QMessageBox::warning(this, "خطا", "فایل صوتی بسیار کوچک است و ممکن است خراب باشد:\n" + filePath);
+        qWarning() << "File size too small:" << filePath;
+        return;
+    }
+
+    // بررسی دسترسی به فایل
+    QFile testFile(filePath);
+    if (!testFile.open(QIODevice::ReadOnly)) {
+        QMessageBox::warning(this, "خطا", "فایل در دسترس نیست:\n" + filePath);
+        qWarning() << "File is not accessible:" << filePath;
+        return;
+    }
+    testFile.close();
+
+    // توقف پخش قبلی
+    if (player->playbackState() != QMediaPlayer::StoppedState) {
+        player->stop();
+    }
+
+    // تنظیم منبع و پخش
+    QUrl url = QUrl::fromLocalFile(filePath);
+    if (!url.isValid()) {
+        QMessageBox::warning(this, "خطا", "مسیر فایل معتبر نیست:\n" + url.toString());
+        qWarning() << "Invalid file URL:" << url.toString();
+        return;
+    }
+
+    player->setSource(url);
     player->play();
-    updatePlayButtonIcon(); // Call the helper function
+    updatePlayButtonIcon();
 
     // QPixmap pix = QPixmap::fromImage(extractCoverArtFromMp3(filePath));
     // if (pix.isNull())
@@ -325,8 +360,9 @@ void home::on_tableMusic_doubleClicked(const QModelIndex &index)
 
     int row = index.row();
     if (row < 0) return;
-
+    qDebug() << "Before FilePath";
     QString filePath = ui->tableMusic->item(row, c_address)->text();
+    qDebug() << "filePath: " << filePath;
 
     if (player->source().toLocalFile() == filePath) {
         switch (player->playbackState()) {
@@ -481,10 +517,10 @@ void home::set_info()
             ui->title->setText(title);
 
             QString info = "<br><table border='0' cellspacing='4' cellpadding='4'>"
-                           "<tr><td><b>Format:</b></td><td>" + format + "</td></tr>"
-                                      "<tr><td><b>Size:</b></td><td>" + size + "</td></tr>"
-                                    "<tr><td><b>Length:</b></td><td>" + duration + "</td></tr>"
-                                        "</table>";
+                            "<tr><td><b>Format:</b></td><td>" + format + "</td></tr>"
+                                       "<tr><td><b>Size:</b></td><td>" + size + "</td></tr>"
+                                     "<tr><td><b>Length:</b></td><td>" + duration + "</td></tr>"
+                                         "</table>";
             ui->infoMusic->setText(info);
             return; // Found the song, so exit the loop
         }
@@ -1821,6 +1857,12 @@ void home::on_pushButton_3_clicked()
     if (!musicNetwork) {
         musicNetwork = new MusicNetwork(this);
 
+        connect(musicNetwork, &MusicNetwork::fileRequestedFromNetwork,
+                this, &home::sendFileToNetwork);
+
+        connect(musicNetwork, &MusicNetwork::fileReceivedFromNetwork,
+                this, &home::addReceivedFileToTable);
+
         // اتصال سیگنال‌های مربوط به کلاینت
         connect(musicNetwork, &MusicNetwork::playPauseFromNetwork,
                 this, &home::handlePlayPauseFromNetwork);
@@ -1900,6 +1942,11 @@ void home::on_pushButton_2_clicked() // Server button
     if (!musicNetwork) {
         musicNetwork = new MusicNetwork(this);
 
+        connect(musicNetwork, &MusicNetwork::fileRequestedFromNetwork,
+                this, &home::sendFileToNetwork);
+
+        connect(musicNetwork, &MusicNetwork::fileReceivedFromNetwork,
+                this, &home::addReceivedFileToTable);
         // اتصال سیگنال‌های شبکه
         connect(musicNetwork, &MusicNetwork::clientConnected,
                 this, [this](const QString& addr) {
@@ -2184,49 +2231,98 @@ void home::on_playlist_tab_right_click(const QPoint& pos)
 
 void home::sendFileToNetwork(const QString& songTitle, QTcpSocket* socket)
 {
-    qDebug() << "sendFileToNetwork called for:" << songTitle;
+    for (int i = 0; i < ui->tableMusic->rowCount(); ++i) {
+        QString title = ui->tableMusic->item(i, c_title)->text();
+        if (title == songTitle) {
+            QString filePath = ui->tableMusic->item(i, c_address)->text();
+            QFile file(filePath);
+            if (!file.open(QIODevice::ReadOnly)) {
+                qWarning() << "Cannot open file:" << filePath;
+                break; // پایین ادامه دهد تا پیام خطا بفرستد
+            }
 
-    QString filePath = "";
-    for (int row = 0; row < ui->tableMusic->rowCount(); ++row) {
-        if (ui->tableMusic->item(row, c_title) &&
-            ui->tableMusic->item(row, c_title)->text() == songTitle) {
-            filePath = ui->tableMusic->item(row, c_address)->text();
-            break;
+            QByteArray fileData = file.readAll();
+            QFileInfo fi(filePath);
+
+            QJsonObject header;
+            header["action"] = "send_file";
+            header["song_title"] = songTitle;
+            header["file_name"] = fi.fileName();
+            header["file_size"] = fileData.size();
+
+            socket->write(QJsonDocument(header).toJson(QJsonDocument::Compact) + "\n");
+            socket->write(fileData);
+            return;
         }
     }
-    if (filePath.isEmpty()) return;
 
-    QFile file(filePath);
-    if (!file.open(QIODevice::ReadOnly)) return;
-    QByteArray fileData = file.readAll();
+    // اگر به اینجا رسیدیم یعنی آهنگ پیدا نشد
+    QJsonObject errorMsg;
+    errorMsg["action"] = "file_not_found";
+    errorMsg["song_title"] = songTitle;
+    socket->write(QJsonDocument(errorMsg).toJson(QJsonDocument::Compact) + "\n");
 
-    QJsonObject msg;
-    msg["action"] = "send_file";
-    msg["song_title"] = songTitle;
-    msg["file_name"] = QFileInfo(filePath).fileName();
-    msg["file_size"] = fileData.size();
-
-    QJsonDocument doc(msg);
-    QByteArray jsonMsg = doc.toJson(QJsonDocument::Compact) + "\n";
-    socket->write(jsonMsg);
-    socket->write(fileData);
+    qDebug() << "Song not found to send:" << songTitle;
 }
 
 void home::addReceivedFileToTable(const QString& songTitle, const QString& fileName, const QByteArray& fileData)
 {
-    qDebug() << "addReceivedFileToTable called for:" << songTitle << "fileName:" << fileName << "size:" << fileData.size();
+    if (songTitle.isEmpty() || fileName.isEmpty() || fileData.isEmpty()) {
+        qWarning() << "Invalid file received. Skipping.";
+        return;
+    }
 
-    QString destPath = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/" + fileName;
-    QFile outFile(destPath);
-    if (!outFile.open(QIODevice::WriteOnly)) return;
-    outFile.write(fileData);
-    outFile.close();
+    // تعیین مسیر دایرکتوری Music
+    QString musicDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/Music";
+    QDir dir(musicDir);
 
+    // بررسی و ایجاد دایرکتوری Music در صورت عدم وجود
+    if (!dir.exists()) {
+        bool created = dir.mkpath(".");
+        if (!created) {
+            qWarning() << "Failed to create Music directory:" << musicDir;
+            QMessageBox::warning(this, "خطا", "امکان ایجاد پوشه Music وجود ندارد: " + musicDir);
+            return;
+        }
+        qDebug() << "Music directory created at:" << musicDir;
+    }
+
+    // ذخیره فایل
+    QString savePath = musicDir + "/" + fileName;
+    QFile file(savePath);
+    if (!file.open(QIODevice::WriteOnly)) {
+        qWarning() << "Cannot open file for writing:" << savePath;
+        QMessageBox::warning(this, "خطا", "امکان ذخیره فایل وجود ندارد: " + savePath);
+        return;
+    }
+    file.write(fileData);
+    file.close();
+
+    // بررسی وجود فایل پس از ذخیره
+    if (!QFile::exists(savePath)) {
+        qWarning() << "Saved file not found:" << savePath;
+        QMessageBox::warning(this, "خطا", "فایل ذخیره‌شده پیدا نشد: " + savePath);
+        return;
+    }
+
+    // افزودن به جدول و استخراج متادیتا
     int row = ui->tableMusic->rowCount();
     ui->tableMusic->insertRow(row);
-    ui->tableMusic->setItem(row, c_address, new QTableWidgetItem(destPath));
-    extractMetadata(destPath, row);
-    ui->tableMusic->resizeColumnsToContents();
+    ui->tableMusic->setItem(row, c_address, new QTableWidgetItem(savePath));
+    ui->tableMusic->setItem(row, c_title, new QTableWidgetItem(songTitle));
 
-    playMusic(destPath); // بلافاصله پخش کن
+    // استخراج متادیتا
+    extractMetadata(savePath, row);
+
+    // تنظیم سایر ستون‌ها
+    QFileInfo fileInfo(savePath);
+    QString format = fileInfo.suffix().toUpper();
+    QString size = QString::number(fileInfo.size() / (1024.0 * 1024.0), 'f', 2) + "MB";
+    ui->tableMusic->setItem(row, c_format, new QTableWidgetItem(format));
+    ui->tableMusic->setItem(row, c_size, new QTableWidgetItem(size));
+
+    ui->tableMusic->resizeColumnsToContents();
+    qDebug() << "File added to table:" << savePath << ", Size:" << fileData.size();
+
+    playMusic(savePath);
 }
