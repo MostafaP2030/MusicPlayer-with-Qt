@@ -136,6 +136,8 @@ home::home(QWidget *parent)
     connect(musicNetwork, &MusicNetwork::fileReceivedFromNetwork,
             this, &home::addReceivedFileToTable);
 
+    connect(player, &QMediaPlayer::sourceChanged, this, &home::onSourceChanged);
+
     // **************  Picture Music  **********************
     QPixmap pix(":/JukeBox/Icon/cover.png");
     ui->moje->setPixmap(pix);
@@ -624,92 +626,116 @@ int random(int count){
     return temp % count;
 }
 
-void home::on_pushButton_5_clicked()
+void home::on_pushButton_5_clicked() // پخش ترک قبلی
 {
-    if (!is_list && !is_queue){ // Currently playing from tableMusic
-        // No change needed for this block regarding tab management for tableMusic
-        // as it's not in a tab.
-        // Ensure the main table has rows before proceeding
+    // 1. ذخیره موقعیت اسکرول‌بار افقی برای جدول اصلی
+    int tableHorizontalScrollPos = ui->tableMusic->horizontalScrollBar()->value();
+
+    // 2. پاک کردن تمام انتخاب‌ها در جدول اصلی
+    ui->tableMusic->clearSelection();
+
+    // 3. پاک کردن انتخاب‌ها در تمام پلی‌لیست‌ها
+    for (int i = 0; i < ui->tab_playlist->count(); ++i) {
+        QWidget* tab = ui->tab_playlist->widget(i);
+        if (tab) {
+            QListWidget* list = tab->findChild<QListWidget*>();
+            if (list) {
+                list->clearSelection();
+            }
+        }
+    }
+
+    // 4. پاک کردن انتخاب‌ها در تمام صف‌ها
+    for (int i = 0; i < ui->tab_queue->count(); ++i) {
+        QWidget* tab = ui->tab_queue->widget(i);
+        if (tab) {
+            QListWidget* list = tab->findChild<QListWidget*>();
+            if (list) {
+                list->clearSelection();
+            }
+        }
+    }
+
+    // 5. پخش ترک قبلی
+    if (!is_list && !is_queue) { // حالت جدول اصلی
         if (ui->tableMusic->rowCount() == 0) {
             player->stop();
-            ui->artist->setText(""); ui->title->setText("");
-            ui->infoMusic->setText(""); ui->progressBar->setValue(0);
+            ui->artist->setText("");
+            ui->title->setText("");
+            ui->infoMusic->setText("");
+            ui->progressBar->setValue(0);
+            ui->tableMusic->horizontalScrollBar()->setValue(tableHorizontalScrollPos);
             return;
         }
 
-        if (!is_shuffle || (is_shuffle && ui->tableMusic->rowCount() < 2)){ // Changed listWidget->count() to ui->tableMusic->rowCount() and < 3 to < 2 for meaningful shuffle
-            int cur_row = ui->tableMusic->currentRow();
-            int next_row = (cur_row <= 0) ? ui->tableMusic->rowCount() - 1 : cur_row - 1; // Loop to end if at start
-            ui->tableMusic->setCurrentCell(next_row, ui->tableMusic->currentColumn());
-        }
-        else {
-            int cur_row = ui->tableMusic->currentRow();
+        int cur_row = ui->tableMusic->currentRow();
+        int next_row;
+        if (!is_shuffle || (is_shuffle && ui->tableMusic->rowCount() < 2)) {
+            next_row = (cur_row <= 0) ? ui->tableMusic->rowCount() - 1 : cur_row - 1; // حلقه به آخر
+        } else {
             int r;
-            // Ensure we pick a different row if there's more than one
-            while (ui->tableMusic->rowCount() > 1 && (r = random(ui->tableMusic->rowCount())) == cur_row){
-                // Loop until a different random row is picked
+            while (ui->tableMusic->rowCount() > 1 && (r = random(ui->tableMusic->rowCount())) == cur_row) {
+                // انتخاب ردیف متفاوت
             }
-            ui->tableMusic->setCurrentCell(r, ui->tableMusic->currentColumn());
+            next_row = r;
         }
+        ui->tableMusic->setCurrentCell(next_row, c_address);
         player->stop();
-        on_pushButton_4_clicked(); // This will play the newly selected song and set info
-    }
-    else if(is_list && !is_queue) { //playlist
-        if (!listWidget || listWidget->count() == 0) return; // Safety check
+        on_pushButton_4_clicked(); // پخش آهنگ جدید و تنظیم اطلاعات
+    } else if (is_list && !is_queue) { // حالت پلی‌لیست
+        if (!listWidget || listWidget->count() == 0) {
+            ui->tableMusic->horizontalScrollBar()->setValue(tableHorizontalScrollPos);
+            return;
+        }
 
-        if (!is_shuffle || (is_shuffle && listWidget->count() < 2)){ // < 2 for meaningful shuffle
-            int cur_row = listWidget->currentRow();
-            int next_row = (cur_row <= 0) ? listWidget->count() - 1 : cur_row - 1; // Loop to end if at start
-            listWidget->setCurrentRow(next_row);
-        }
-        else {//shuffle
-            int cur_row = listWidget->currentRow();
+        int cur_row = listWidget->currentRow();
+        int next_row;
+        if (!is_shuffle || (is_shuffle && listWidget->count() < 2)) {
+            next_row = (cur_row <= 0) ? listWidget->count() - 1 : cur_row - 1; // حلقه به آخر
+        } else {
             int r;
-            while (listWidget->count() > 1 && (r = random(listWidget->count())) == cur_row){
-                // Loop until a different random row is picked
+            while (listWidget->count() > 1 && (r = random(listWidget->count())) == cur_row) {
+                // انتخاب ردیف متفاوت
             }
-            listWidget->setCurrentRow(r);
+            next_row = r;
         }
+        listWidget->setCurrentRow(next_row);
         player->stop();
         play_list_play(listWidget->currentItem());
-    }
-    else if(!is_list && is_queue){//queue
-        QListWidgetItem* item_to_remove = listWidget->currentItem();
+    } else if (is_queue && !is_list) { // حالت صف
+        if (!listWidget || listWidget->count() == 0) {
+            ui->tableMusic->horizontalScrollBar()->setValue(tableHorizontalScrollPos);
+            return;
+        }
+
         int cur_row = listWidget->currentRow();
-        if (cur_row < 0) { // If no item is current (e.g., first play of queue)
-            if (listWidget->count() > 0) {
-                listWidget->setCurrentRow(0); // Select first item
-                cur_row = 0;
-            } else {
-                return; // Should be caught by the above empty check, but safety
-            }
+        if (cur_row < 0) {
+            listWidget->setCurrentRow(0);
+            cur_row = 0;
         }
 
-        // QListWidgetItem* item_to_remove = listWidget->currentItem(); // Not needed for "previous"
-
-        if (!is_shuffle || (is_shuffle && listWidget->count() < 2)){ // < 2 for meaningful shuffle
-            if (cur_row == 0) {
-                listWidget->setCurrentRow(listWidget->count() - 1); // Loop to last
-            } else {
-                listWidget->setCurrentRow(cur_row - 1);
-            }
-        }
-        else {
+        QListWidgetItem* item_to_remove = listWidget->currentItem();
+        int next_row;
+        if (!is_shuffle || (is_shuffle && listWidget->count() < 2)) {
+            next_row = (cur_row <= 0) ? listWidget->count() - 1 : cur_row - 1; // حلقه به آخر
+        } else {
             int r;
-            while (listWidget->count() > 1 && (r = random(listWidget->count())) == cur_row){
-                // Loop until a different random row is picked
+            while (listWidget->count() > 1 && (r = random(listWidget->count())) == cur_row) {
+                // انتخاب ردیف متفاوت
             }
-            listWidget->setCurrentRow(r);
+            next_row = r;
         }
+        listWidget->setCurrentRow(next_row);
         player->stop();
         QListWidgetItem* next_item = listWidget->currentItem();
         if (next_item) {
             play_queue(next_item);
         } else {
-            // Fallback: This should ideally not be reached if listWidget->count() > 0
             player->stop();
-            ui->artist->setText(""); ui->title->setText("");
-            ui->infoMusic->setText(""); ui->progressBar->setValue(0);
+            ui->artist->setText("");
+            ui->title->setText("");
+            ui->infoMusic->setText("");
+            ui->progressBar->setValue(0);
         }
 
         if (item_to_remove) {
@@ -728,10 +754,12 @@ void home::on_pushButton_5_clicked()
             }
         }
 
-        if (!listWidget || listWidget->count() == 0) {
+        if (listWidget->count() == 0) {
             player->stop();
-            ui->artist->setText(""); ui->title->setText("");
-            ui->infoMusic->setText(""); ui->progressBar->setValue(0);
+            ui->artist->setText("");
+            ui->title->setText("");
+            ui->infoMusic->setText("");
+            ui->progressBar->setValue(0);
 
             int currentQueueTabIndex = ui->tab_queue->indexOf(tabWidget);
             if (currentQueueTabIndex != -1) {
@@ -741,102 +769,129 @@ void home::on_pushButton_5_clicked()
                     delete widgetToDelete;
                 }
             }
-            // Transition to tableMusic
             is_queue = false;
             is_list = false;
-            listWidget = nullptr; // Clear references
-            tabWidget = nullptr;  // Clear references
-            return;
+            listWidget = nullptr;
+            tabWidget = nullptr;
         }
     }
+
+    // 6. بازگرداندن موقعیت اسکرول‌بار افقی جدول
+    ui->tableMusic->horizontalScrollBar()->setValue(tableHorizontalScrollPos);
 }
 
-void home::on_pushButton_9_clicked()
+void home::on_pushButton_9_clicked() // پخش ترک بعدی
 {
-    if (!is_list && !is_queue){ // Currently playing from tableMusic
-        // No change needed for this block regarding tab management for tableMusic
-        // Ensure the main table has rows before proceeding
+    // 1. ذخیره موقعیت اسکرول‌بار افقی برای جدول اصلی
+    int tableHorizontalScrollPos = ui->tableMusic->horizontalScrollBar()->value();
+
+    // 2. پاک کردن تمام انتخاب‌ها در جدول اصلی
+    ui->tableMusic->clearSelection();
+
+    // 3. پاک کردن انتخاب‌ها در تمام پلی‌لیست‌ها
+    for (int i = 0; i < ui->tab_playlist->count(); ++i) {
+        QWidget* tab = ui->tab_playlist->widget(i);
+        if (tab) {
+            QListWidget* list = tab->findChild<QListWidget*>();
+            if (list) {
+                list->clearSelection();
+            }
+        }
+    }
+
+    // 4. پاک کردن انتخاب‌ها در تمام صف‌ها
+    for (int i = 0; i < ui->tab_queue->count(); ++i) {
+        QWidget* tab = ui->tab_queue->widget(i);
+        if (tab) {
+            QListWidget* list = tab->findChild<QListWidget*>();
+            if (list) {
+                list->clearSelection();
+            }
+        }
+    }
+
+    // 5. پخش ترک بعدی
+    if (!is_list && !is_queue) { // حالت جدول اصلی
         if (ui->tableMusic->rowCount() == 0) {
             player->stop();
-            ui->artist->setText(""); ui->title->setText("");
-            ui->infoMusic->setText(""); ui->progressBar->setValue(0);
+            ui->artist->setText("");
+            ui->title->setText("");
+            ui->infoMusic->setText("");
+            ui->progressBar->setValue(0);
+            ui->tableMusic->horizontalScrollBar()->setValue(tableHorizontalScrollPos);
             return;
         }
 
-        if (!is_shuffle || (is_shuffle && ui->tableMusic->rowCount() < 2)){ // Changed listWidget->count() to ui->tableMusic->rowCount() and < 3 to < 2 for meaningful shuffle
-            int cur_row = ui->tableMusic->currentRow();
-            int next_row = (cur_row >= ui->tableMusic->rowCount() - 1) ? 0 : cur_row + 1; // Loop to start if at end
-            ui->tableMusic->setCurrentCell(next_row, ui->tableMusic->currentColumn());
-        }
-        else{
-            int cur_row = ui->tableMusic->currentRow();
+        int cur_row = ui->tableMusic->currentRow();
+        int next_row;
+        if (!is_shuffle || (is_shuffle && ui->tableMusic->rowCount() < 2)) {
+            next_row = (cur_row >= ui->tableMusic->rowCount() - 1) ? 0 : cur_row + 1; // حلقه به ابتدا
+        } else {
             int r;
-            while (ui->tableMusic->rowCount() > 1 && (r = random(ui->tableMusic->rowCount())) == cur_row){
-                // Loop until a different random row is picked
+            while (ui->tableMusic->rowCount() > 1 && (r = random(ui->tableMusic->rowCount())) == cur_row) {
+                // انتخاب ردیف متفاوت
             }
-            ui->tableMusic->setCurrentCell(r, ui->tableMusic->currentColumn());
+            next_row = r;
         }
+        ui->tableMusic->setCurrentCell(next_row, c_address);
         player->stop();
-        on_pushButton_4_clicked(); // This will play the newly selected song and set info
-    }
-    else if (is_list && !is_queue){//playlist
-        if (!listWidget || listWidget->count() == 0) return; // Safety check
+        on_pushButton_4_clicked(); // پخش آهنگ جدید و تنظیم اطلاعات
+    } else if (is_list && !is_queue) { // حالت پلی‌لیست
+        if (!listWidget || listWidget->count() == 0) {
+            ui->tableMusic->horizontalScrollBar()->setValue(tableHorizontalScrollPos);
+            return;
+        }
 
         int cur_row = listWidget->currentRow();
-        if (!is_shuffle || (is_shuffle && listWidget->count() < 2)){ // < 2 for meaningful shuffle
-            int next_row = (cur_row >= listWidget->count() - 1) ? 0 : cur_row + 1; // Loop to start if at end
-            listWidget->setCurrentRow(next_row);
-        }
-        else {
+        int next_row;
+        if (!is_shuffle || (is_shuffle && listWidget->count() < 2)) {
+            next_row = (cur_row >= listWidget->count() - 1) ? 0 : cur_row + 1; // حلقه به ابتدا
+        } else {
             int r;
-            while (listWidget->count() > 1 && (r = random(listWidget->count())) == cur_row){
-                // Loop until a different random row is picked
+            while (listWidget->count() > 1 && (r = random(listWidget->count())) == cur_row) {
+                // انتخاب ردیف متفاوت
             }
-            listWidget->setCurrentRow(r);
+            next_row = r;
         }
+        listWidget->setCurrentRow(next_row);
         player->stop();
         play_list_play(listWidget->currentItem());
-    }
-    else if (is_queue && !is_list){//queue
+    } else if (is_queue && !is_list) { // حالت صف
+        if (!listWidget || listWidget->count() == 0) {
+            ui->tableMusic->horizontalScrollBar()->setValue(tableHorizontalScrollPos);
+            return;
+        }
+
+        int cur_row = listWidget->currentRow();
+        if (cur_row < 0) {
+            listWidget->setCurrentRow(0);
+            cur_row = 0;
+        }
 
         QListWidgetItem* item_to_remove = listWidget->currentItem();
-        int cur_row = listWidget->currentRow();
-
-        if (cur_row < 0) { // If no item is current (e.g., first play of queue)
-            if (listWidget->count() > 0) {
-                listWidget->setCurrentRow(0); // Select first item
-                cur_row = 0;
-            } else {
-                return; // Should be caught by the above empty check, but safety
-            }
-        }
-
-        if (!is_shuffle || (is_shuffle && listWidget->count() < 2)){ // < 2 for meaningful shuffle
-            if (cur_row == listWidget->count() - 1) {
-                listWidget->setCurrentRow(0);
-            } else {
-                listWidget->setCurrentRow(cur_row + 1);
-            }
-        }
-        else {
+        int next_row;
+        if (!is_shuffle || (is_shuffle && listWidget->count() < 2)) {
+            next_row = (cur_row >= listWidget->count() - 1) ? 0 : cur_row + 1; // حلقه به ابتدا
+        } else {
             int r;
-            while (listWidget->count() > 1 && (r = random(listWidget->count())) == cur_row){
-                r = random(listWidget->count()); // Regenerate random number
+            while (listWidget->count() > 1 && (r = random(listWidget->count())) == cur_row) {
+                // انتخاب ردیف متفاوت
             }
-            listWidget->setCurrentRow(r);
+            next_row = r;
         }
-
+        listWidget->setCurrentRow(next_row);
         player->stop();
         QListWidgetItem* next_item = listWidget->currentItem();
         if (next_item) {
             play_queue(next_item);
         } else {
             player->stop();
-            ui->artist->setText(""); ui->title->setText("");
-            ui->infoMusic->setText(""); ui->progressBar->setValue(0);
+            ui->artist->setText("");
+            ui->title->setText("");
+            ui->infoMusic->setText("");
+            ui->progressBar->setValue(0);
         }
 
-        // Now remove the *old* item (item_to_remove) after the new one starts playing
         if (item_to_remove) {
             int old_row_to_remove = -1;
             for (int i = 0; i < listWidget->count(); ++i) {
@@ -853,11 +908,12 @@ void home::on_pushButton_9_clicked()
             }
         }
 
-        // --- IMPROVEMENT START ---
-        if (!listWidget || listWidget->count() == 0) {
+        if (listWidget->count() == 0) {
             player->stop();
-            ui->artist->setText(""); ui->title->setText("");
-            ui->infoMusic->setText(""); ui->progressBar->setValue(0);
+            ui->artist->setText("");
+            ui->title->setText("");
+            ui->infoMusic->setText("");
+            ui->progressBar->setValue(0);
 
             int currentQueueTabIndex = ui->tab_queue->indexOf(tabWidget);
             if (currentQueueTabIndex != -1) {
@@ -867,58 +923,50 @@ void home::on_pushButton_9_clicked()
                     delete widgetToDelete;
                 }
             }
-            // Transition to tableMusic
             is_queue = false;
             is_list = false;
-            listWidget = nullptr; // Clear references
-            tabWidget = nullptr;  // Clear references
-            return;
+            listWidget = nullptr;
+            tabWidget = nullptr;
         }
-        // --- IMPROVEMENT END ---
     }
+
+    // 6. بازگرداندن موقعیت اسکرول‌بار افقی جدول
+    ui->tableMusic->horizontalScrollBar()->setValue(tableHorizontalScrollPos);
 }
 
-void home::play_list_play(QListWidgetItem* item){
+void home::play_list_play(QListWidgetItem* item)
+{
     if (!item) {
         player->stop();
         updatePlayButtonIcon();
-        ui->artist->setText(""); ui->title->setText("");
-        ui->infoMusic->setText(""); ui->progressBar->setValue(0);
+        ui->artist->setText("");
+        ui->title->setText("");
+        ui->infoMusic->setText("");
+        ui->progressBar->setValue(0);
         return;
     }
 
-    QString filePath = item->data(Qt::UserRole + 1).toString();
-
-    playMusic(filePath); // Always play the music associated with this item
-
-    if (player->playbackState() == QMediaPlayer::PlayingState) {
-        ui->pushButton_4->setIcon(QIcon(":/JukeBox/Icon/3.png")); // Pause icon
-    } else {
-        ui->pushButton_4->setIcon(QIcon(":/JukeBox/Icon/1.png")); // Play icon
-    }
+    // تنظیم حالت‌ها قبل از پخش
     is_queue = false;
     is_list = true;
-    set_info();
-    qDebug() << "in list";
-
-    // --- NEW LOGIC FOR CHANGING TAB ---
-    // Get the QListWidget that the item belongs to
     listWidget = item->listWidget();
     if (listWidget) {
-        // Get the parent QWidget of the QListWidget (which is the tab page itself)
         tabWidget = listWidget->parentWidget();
         if (tabWidget) {
-            // Find the index of this parentTabWidget within ui->tab_playlist
             int tabIndex = ui->tab_playlist->indexOf(tabWidget);
             if (tabIndex != -1) {
-                // Set the current index of the QTabWidget to bring the tab to front
                 ui->tab_playlist->setCurrentIndex(tabIndex);
             }
         }
     }
-    // --- END NEW LOGIC ---
-}
 
+    QString filePath = item->data(Qt::UserRole + 1).toString();
+    playMusic(filePath); // پخش آهنگ
+
+
+    set_info();
+    qDebug() << "Playing from playlist, file:" << filePath;
+}
 
 void home::on_pushButton_7_clicked()
 {
@@ -1014,45 +1062,38 @@ void home::add_to_queue(int tabIndex, const QStringList& itemTextList)
     }
 }
 
-void home::play_queue(QListWidgetItem* item){
+void home::play_queue(QListWidgetItem* item)
+{
     if (!item) {
         player->stop();
         updatePlayButtonIcon();
-        ui->artist->setText(""); ui->title->setText("");
-        ui->infoMusic->setText(""); ui->progressBar->setValue(0);
+        ui->artist->setText("");
+        ui->title->setText("");
+        ui->infoMusic->setText("");
+        ui->progressBar->setValue(0);
         return;
     }
 
-    QString filePath = item->data(Qt::UserRole + 1).toString();
-
-    playMusic(filePath); // Always play the music associated with this item
-
-    if (player->playbackState() == QMediaPlayer::PlayingState) {
-        ui->pushButton_4->setIcon(QIcon(":/JukeBox/Icon/3.png")); // Pause icon
-    } else {
-        ui->pushButton_4->setIcon(QIcon(":/JukeBox/Icon/1.png")); // Play icon
-    }
+    // تنظیم حالت‌ها قبل از پخش
     is_queue = true;
     is_list = false;
-    set_info();
-    qDebug() << "in queue";
-
-    // --- NEW LOGIC FOR CHANGING TAB ---
-    // Get the QListWidget that the item belongs to
     listWidget = item->listWidget();
     if (listWidget) {
-        // Get the parent QWidget of the QListWidget (which is the tab page itself)
         tabWidget = listWidget->parentWidget();
         if (tabWidget) {
-            // Find the index of this parentTabWidget within ui->tab_queue
             int tabIndex = ui->tab_queue->indexOf(tabWidget);
             if (tabIndex != -1) {
-                // Set the current index of the QTabWidget to bring the tab to front
                 ui->tab_queue->setCurrentIndex(tabIndex);
             }
         }
     }
-    // --- END NEW LOGIC ---
+
+    QString filePath = item->data(Qt::UserRole + 1).toString();
+    playMusic(filePath); // پخش آهنگ
+
+
+    set_info();
+    qDebug() << "Playing from queue, file:" << filePath;
 }
 
 void home::updatePlayButtonIcon()
@@ -2325,4 +2366,87 @@ void home::addReceivedFileToTable(const QString& songTitle, const QString& fileN
     qDebug() << "File added to table:" << savePath << ", Size:" << fileData.size();
 
     playMusic(savePath);
+}
+
+void home::onSourceChanged(const QUrl &media)
+{
+    // 1. ذخیره موقعیت اسکرول‌بار افقی برای جدول اصلی
+    int tableHorizontalScrollPos = ui->tableMusic->horizontalScrollBar()->value();
+
+    // 2. پاک کردن تمام انتخاب‌ها در جدول اصلی
+    ui->tableMusic->clearSelection();
+
+    // 3. پاک کردن انتخاب‌ها در تمام پلی‌لیست‌ها
+    for (int i = 0; i < ui->tab_playlist->count(); ++i) {
+        QWidget* tab = ui->tab_playlist->widget(i);
+        if (tab) {
+            QListWidget* list = tab->findChild<QListWidget*>();
+            if (list) {
+                list->clearSelection();
+            }
+        }
+    }
+
+    // 4. پاک کردن انتخاب‌ها در تمام صف‌ها
+    for (int i = 0; i < ui->tab_queue->count(); ++i) {
+        QWidget* tab = ui->tab_queue->widget(i);
+        if (tab) {
+            QListWidget* list = tab->findChild<QListWidget*>();
+            if (list) {
+                list->clearSelection();
+            }
+        }
+    }
+
+    // 5. انتخاب آیتم جدید بر اساس حالت
+    QString filePath = media.toLocalFile();
+    if (filePath.isEmpty()) {
+        qDebug() << "No local file path in media source:" << media.toString();
+        // بازگرداندن موقعیت اسکرول‌بار افقی جدول
+        ui->tableMusic->horizontalScrollBar()->setValue(tableHorizontalScrollPos);
+        return;
+    }
+
+    if (is_list && listWidget && tabWidget) {
+        // حالت پلی‌لیست: آیتم را در listWidget انتخاب کنید
+        for (int i = 0; i < listWidget->count(); ++i) {
+            QListWidgetItem* item = listWidget->item(i);
+            if (item && item->data(Qt::UserRole + 1).toString() == filePath) {
+                listWidget->setCurrentItem(item);
+                // تغییر تب به پلی‌لیست مربوطه
+                int tabIndex = ui->tab_playlist->indexOf(tabWidget);
+                if (tabIndex != -1) {
+                    ui->tab_playlist->setCurrentIndex(tabIndex);
+                }
+                break;
+            }
+        }
+    } else if (is_queue && listWidget && tabWidget) {
+        // حالت صف: آیتم را در listWidget انتخاب کنید
+        for (int i = 0; i < listWidget->count(); ++i) {
+            QListWidgetItem* item = listWidget->item(i);
+            if (item && item->data(Qt::UserRole + 1).toString() == filePath) {
+                listWidget->setCurrentItem(item);
+                // تغییر تب به صف مربوطه
+                int tabIndex = ui->tab_queue->indexOf(tabWidget);
+                if (tabIndex != -1) {
+                    ui->tab_queue->setCurrentIndex(tabIndex);
+                }
+                break;
+            }
+        }
+    } else {
+        // حالت جدول اصلی (table Mec tableMusic): ردیف را انتخاب کنید
+        for (int i = 0; i < ui->tableMusic->rowCount(); ++i) {
+            if (ui->tableMusic->item(i, c_address) && ui->tableMusic->item(i, c_address)->text() == filePath) {
+                ui->tableMusic->setCurrentCell(i, c_address);
+                break;
+            }
+        }
+    }
+
+    // 6. بازگرداندن موقعیت اسکرول‌بار افقی جدول
+    ui->tableMusic->horizontalScrollBar()->setValue(tableHorizontalScrollPos);
+
+    qDebug() << "Media source changed to:" << media.toString() << ", horizontal scroll position preserved.";
 }

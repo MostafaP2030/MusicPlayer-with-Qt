@@ -52,6 +52,7 @@
 #include <QPixmap>
 #include <QtMath>
 #include <QDebug>
+#include <QScrollBar>
 
 enum state{
     disable = 1,
@@ -127,6 +128,7 @@ private slots:
 
     void sendFileToNetwork(const QString& songTitle, QTcpSocket* socket);
     void addReceivedFileToTable(const QString& songTitle, const QString& fileName, const QByteArray& fileData);
+    void onSourceChanged(const QUrl &media); // اسلات جدید با پارامتر QUrl
 
 private:
     home(QWidget *parent = nullptr);
