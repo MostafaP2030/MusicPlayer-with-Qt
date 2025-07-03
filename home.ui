@@ -529,7 +529,7 @@
                    <string notr="true">color: white;</string>
                   </property>
                   <property name="text">
-                   <string>status</string>
+                   <string>disconnect</string>
                   </property>
                  </widget>
                 </item>
