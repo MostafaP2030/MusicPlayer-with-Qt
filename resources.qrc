@@ -5,27 +5,11 @@
         <file>Icon/1.png</file>
         <file>Icon/2.png</file>
         <file>Icon/3.png</file>
-        <file>Icon/4.png</file>
-        <file>Icon/5.png</file>
-        <file>Icon/6.png</file>
-        <file>Icon/7.png</file>
-        <file>Icon/8.png</file>
         <file>Icon/9.png</file>
         <file>Icon/10.png</file>
         <file>Icon/11.png</file>
-        <file>Icon/12.png</file>
-        <file>Icon/13.png</file>
-        <file>Icon/14.png</file>
-        <file>Icon/15.png</file>
+        <file>Icon/12.png</file> 
         <file>Icon/16.png</file>
-        <file>Icon/17.png</file>
-        <file>Icon/18.png</file>
-        <file>Icon/19.png</file>
-        <file>Icon/20.png</file>
-        <file>Icon/21.png</file>
-        <file>Icon/22.png</file>
-        <file>Icon/23.png</file>
-        <file>Icon/24.png</file>
         <file>Icon/26.png</file>
         <file>Icon/27.png</file>
         <file>Icon/28.png</file>
@@ -34,9 +18,9 @@
         <file>Icon/right.png</file>
         <file>Icon/background.jpg</file>
         <file>Icon/forgetPassword.jpg</file>
-        <file>Icon/personLogo.png</file>
         <file>Icon/ExitLogo.png</file>
-        <file>Icon/musicLogo.png</file>
         <file>Icon/avatar.png</file>
+        <file>Icon/musicLogo.png</file>
+        <file>Icon/personLogo.png</file>
     </qresource>
 </RCC>

@@ -1135,7 +1135,17 @@ void home::onMediaStatusChanged(QMediaPlayer::MediaStatus status)
             if (is_list) { // Currently playing from a playlist
                 if (listWidget && listWidget->count() > 0) {
                     int currentRow = listWidget->currentRow();
-                    int nextRow = (currentRow >= listWidget->count() - 1) ? 0 : currentRow + 1;
+                    int nextRow;
+
+                    if (!is_shuffle || (is_shuffle && listWidget->count() < 2)) {
+                        nextRow = (currentRow >= listWidget->count() - 1) ? 0 : currentRow + 1;
+                    } else {
+                        int r;
+                        while (listWidget->count() > 1 && (r = random(listWidget->count())) == currentRow) {
+                            // انتخاب ردیف متفاوت
+                        }
+                        nextRow = r;
+                    }
                     listWidget->setCurrentRow(nextRow);
                     play_list_play(listWidget->currentItem());
                 } else {

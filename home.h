@@ -34,10 +34,10 @@
 
 #include <taglib/fileref.h>
 #include <taglib/tag.h>
-#include <taglib/mpeg/mpegfile.h> // برای دسترسی به TagLib::MPEG::File
-#include <taglib/mpeg/id3v2/id3v2tag.h> // برای دسترسی به TagLib::ID3v2::Tag
-#include <taglib/mpeg/id3v2/frames/attachedpictureframe.h> // برای دسترسی به AttachedPictureFrame
-#include <taglib/toolkit/tbytevector.h> // برای TagLib::ByteVector
+#include <taglib/mpegfile.h> // برای دسترسی به TagLib::MPEG::File
+#include <taglib/id3v2tag.h> // برای دسترسی به TagLib::ID3v2::Tag
+#include <taglib/attachedpictureframe.h> // برای دسترسی به AttachedPictureFrame
+#include <taglib/tbytevector.h> // برای TagLib::ByteVector
 
 #include <QNetworkInterface>
 
